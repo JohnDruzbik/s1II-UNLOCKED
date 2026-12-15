@@ -1,4 +1,4 @@
-# Lumix S1II (`DC-S1M2`, Firmware `1.3` / `0131`) — Always-On RAW Lite Loader (`v3`)
+# s1II UNLOCKED — Lumix S1II (`DC-S1M2`, FW `1.3` / `0131`) Always-On RAW Lite Loader (`v3`)
 
 Disable Panasonic Lumix S1II internal noise reduction and sharpening cleanly — either **temporarily in volatile RAM** (zero flash writes, resets on battery pull) or **automatically on every power-on via an SD / CFexpress card (`S1M2_NR0.BIN`)**.
 
@@ -20,7 +20,7 @@ Disable Panasonic Lumix S1II internal noise reduction and sharpening cleanly —
 - **Instant stock fallback:** Power on *without* `S1M2_NR0.BIN` on any card and the camera boots **100% factory stock (`Ver.1.3`)**.
 - **Zero flash writes during shooting:** All ISP switches are flipped only in temporary DRAM at boot, so losing power or pulling a battery mid-shoot cannot corrupt flash.
 
-**Download & Updates:** [https://github.com/JohnDruzbik/lumix-s1ii-raw-lite-loader](https://github.com/JohnDruzbik/lumix-s1ii-raw-lite-loader) (grab the latest ZIP from **Releases** or clone the repository).
+**Download & Updates:** [https://github.com/JohnDruzbik/s1II-UNLOCKED](https://github.com/JohnDruzbik/s1II-UNLOCKED) (grab the latest ZIP from **Releases** or clone the repository).
 
 ---
 
