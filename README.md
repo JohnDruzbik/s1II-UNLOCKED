@@ -131,7 +131,10 @@ Before installing any future official Panasonic firmware update (`1.4`, `2.0`, e
 
 ---
 
-## CLI Alternative & Offline Verification
+## CLI Alternative, Offline Verification & Developer Context
+- **For Developers & Future AI Models:** Read **[AI_CONTEXT_AND_ARCHITECTURE.md](AI_CONTEXT_AND_ARCHITECTURE.md)** for the full FW `0131` memory/flash map, exact `S1NR` v1 binary specification & SHA-256 hashes, `PB1` v3 cold-boot gate design, and 8 critical pitfalls to avoid.
+- **Offline `.BIN` Builder & Verifier (No Python Needed):** Opening `s1m2_webusb.html` directly in Chrome/Edge lets you generate a self-verified `408 B` `RAW 1.3` `S1M2_NR0.BIN` (`fnv1a=0x5030ee9f`) and inspect any existing `.BIN` file before copying to your SD card. *(Live USB / Always-On PB1 flashing requires running `Start_Loader_App.bat`.)*
+
 Advanced users can also use `S1II_NR0_Menu.bat` or run `s1m2_loader_tool.py` directly:
 ```bat
 python s1m2_loader_tool.py verify-offline

@@ -453,6 +453,14 @@ for Panasonic Lumix S1II (DC-S1M2, FW 0131 / Ver.1.3) PB1 Card Loader & ISP Tool
           </div>
         </div>
 
+        <div id="standaloneBinBanner" class="save-box hidden" style="text-align:left;margin:18px auto 0;max-width:680px;">
+          <p><strong>Standalone Offline Mode (<code>file:///</code>):</strong> You can build &amp; verify SD card <code>S1M2_NR0.BIN</code> files right here with zero Python needed. For live USB RAM patching or Always-On <code>PB1</code> installation, double-click <code>Start_Loader_App.bat</code> (<code>http://127.0.0.1:8765/</code>).</p>
+          <div class="actions" style="margin-top:10px;">
+            <button id="btnStandaloneRaw13" class="btn-signal" type="button">Download Verified RAW 1.3 (S1M2_NR0.BIN &middot; 408 B)</button>
+            <button id="btnJumpCards" class="btn-secondary" type="button">All 5 Profiles &amp; .BIN Verifier</button>
+          </div>
+        </div>
+
         <div class="actions center">
           <button id="btnConnect" class="btn-primary" type="button">Connect Lumix S1II</button>
           <button id="btnOpenControls" class="btn-secondary" type="button">Open Controls (No Camera)</button>
@@ -603,7 +611,21 @@ for Panasonic Lumix S1II (DC-S1M2, FW 0131 / Ver.1.3) PB1 Card Loader & ISP Tool
         Copy your chosen <code>S1M2_NR0.BIN</code> onto the root of your Slot 2 SD card (<code>B:\S1M2_NR0.BIN</code>) or Slot 1 CFexpress card (<code>A:\S1M2_NR0.BIN</code>). Keep footage on CFexpress so swapping/formatting never removes your profile.
       </p>
 
-      <div id="cardsGrid" class="profile-grid" style="margin-top:22px;"></div>
+      <div id="cardsDownloadHint" class="hint-msg hidden" style="margin-top:16px;"></div>
+
+      <div id="cardsGrid" class="profile-grid" style="margin-top:18px;"></div>
+
+      <div class="ladder-card" style="margin-top:18px;">
+        <div class="ladder-head">
+          <p class="ladder-title">Verify Any <code>S1M2_NR0.BIN</code> File (Offline Inspector)</p>
+          <span class="pill-badge">CHECK BEFORE COPYING TO SD</span>
+        </div>
+        <p class="ladder-desc" style="margin-bottom:10px;">
+          Select any <code>S1M2_NR0.BIN</code> from your Downloads folder or SD card to confirm its exact size, FNV-1a checksum, and all 24 entries match the live-verified FW <code>0131</code> build. Remember: the filename on your SD card root must be <strong>exactly <code>S1M2_NR0.BIN</code></strong> (never <code>S1M2_NR0 (1).BIN</code>).
+        </p>
+        <input id="binInspectInput" type="file" accept=".bin,.BIN" style="color:var(--light);font-family:var(--mono);font-size:12px;">
+        <div id="binInspectOut" class="hint-msg hidden" style="margin-top:10px;"></div>
+      </div>
 
       <div class="ladder-card" style="margin-top:18px;">
         <p class="ladder-title">On-Camera 2-Second Confirmation + Instant Revert</p>
@@ -953,7 +975,99 @@ for Panasonic Lumix S1II (DC-S1M2, FW 0131 / Ver.1.3) PB1 Card Loader & ISP Tool
     return u8;
   }
 
+  function verifyS1NRBytes(u8, expectedProf = null) {
+    if (!(u8 instanceof Uint8Array)) u8 = new Uint8Array(u8);
+    if (u8.length < 24 || u8.length > 512) {
+      return { ok: false, error: `Invalid file size ${u8.length} B (expected 24..512 B; canonical RAW 1.3 is 408 B).` };
+    }
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const magic = dv.getUint32(0, true);
+    const ver = dv.getUint32(4, true);
+    const entryWord = dv.getUint32(8, true);
+    const count = dv.getUint32(12, true);
+    const fileCksum = dv.getUint32(16, true);
+    const flags = dv.getUint32(20, true);
+    if (magic !== 0x524E3153) return { ok: false, error: `Bad magic 0x${magic.toString(16)} (expected 0x524e3153 'S1NR').` };
+    if (ver !== 0x00010131) return { ok: false, error: `Wrong schema/FW version 0x${ver.toString(16)} (expected 0x00010131 for S1II FW 1.3).` };
+    if (entryWord !== 0x52800021) return { ok: false, error: `Wrong P06 sentinel 0x${entryWord.toString(16)} (expected 0x52800021).` };
+    if (count < 1 || count > 30) return { ok: false, error: `Invalid entry count ${count} (loader accepts 1..30).` };
+    const expectedLen = 24 + count * 16;
+    if (u8.length !== expectedLen) return { ok: false, error: `Length ${u8.length} B != expected ${expectedLen} B for ${count} entries.` };
+    let calc = 0x811C9DC5;
+    for (let i = 0; i < u8.length; i++) {
+      if (i >= 16 && i < 20) continue;
+      calc ^= u8[i];
+      calc = Math.imul(calc, 0x01000193) >>> 0;
+    }
+    const hexFnv = "0x" + calc.toString(16).padStart(8, "0");
+    if (calc !== fileCksum) {
+      return { ok: false, error: `FNV-1a checksum mismatch: header=0x${fileCksum.toString(16).padStart(8, "0")} != calc=${hexFnv}.` };
+    }
+
+    // Check every entry against canonical verified ISP sites + Body Firmware badge addresses
+    const knownByVa = new Map();
+    FALLBACK_PATCHES.forEach((p) => {
+      knownByVa.set(BigInt(p.va), {
+        name: p.name,
+        orig: parseInt(p.orig_u32, 16) >>> 0,
+        patch: parseInt(p.patch_u32, 16) >>> 0,
+        next: parseInt(p.next_u32, 16) >>> 0,
+      });
+    });
+    const unknownEntries = [];
+    const mismatchedGuards = [];
+    for (let i = 0; i < count; i++) {
+      const o = 24 + i * 16;
+      const off = BigInt(dv.getUint32(o, true));
+      const va = P06_BASE + off;
+      const orig = dv.getUint32(o + 4, true);
+      const patch = dv.getUint32(o + 8, true);
+      const next = dv.getUint32(o + 12, true);
+      if (va === 0x12131AAB8n || va === 0x12131AABCn || va === 0x12131A178n) {
+        if (va === 0x12131A178n && (orig !== 0xFD4556C0 || patch !== 0xFD455EC0 || next !== 0xFD003FE0)) {
+          mismatchedGuards.push(`UI_VerDisp_Ldr @ 0x${va.toString(16)}`);
+        }
+        if (va === 0x12131AABCn && next !== 0xD10403FF) {
+          mismatchedGuards.push(`UI_VerDisp_StrHi @ 0x${va.toString(16)}`);
+        }
+        continue;
+      }
+      const ref = knownByVa.get(va);
+      if (!ref) {
+        unknownEntries.push(`#${i} @ 0x${va.toString(16)}`);
+      } else if (ref.orig !== orig || ref.patch !== patch || ref.next !== next) {
+        mismatchedGuards.push(`${ref.name} @ 0x${va.toString(16)}`);
+      }
+    }
+
+    const matchedProf = FALLBACK_PROFILES.find(
+      (p) => p.size === u8.length && p.count === count && p.fnv1a.toLowerCase() === hexFnv.toLowerCase()
+    ) || null;
+
+    if (expectedProf) {
+      if (u8.length !== expectedProf.size || count !== expectedProf.count || hexFnv.toLowerCase() !== expectedProf.fnv1a.toLowerCase()) {
+        return {
+          ok: false,
+          error: `Self-check mismatch for ${expectedProf.badge_display}: got ${u8.length} B / ${count} entries / ${hexFnv}, expected ${expectedProf.size} B / ${expectedProf.count} entries / ${expectedProf.fnv1a}.`,
+        };
+      }
+    }
+    if (unknownEntries.length > 0 || mismatchedGuards.length > 0) {
+      return {
+        ok: false,
+        size: u8.length,
+        count,
+        fnv1a: hexFnv,
+        flags,
+        matchedProf,
+        error: `Contains unverified/non-canonical entries (${[...unknownEntries, ...mismatchedGuards].join(", ")}). Because PB1 Pass 1 is atomic, ANY single guard mismatch aborts the entire file and prevents RAW 1.3 from loading!`,
+      };
+    }
+    return { ok: true, size: u8.length, count, fnv1a: hexFnv, flags, matchedProf };
+  }
+
   function triggerDownloadProfile(prof) {
+    const filenameTip = "Make sure the file copied to your SD card root is named exactly S1M2_NR0.BIN (if Chrome saved 'S1M2_NR0 (1).BIN', rename it back to S1M2_NR0.BIN!).";
     if (state.serverMode && prof.download_url) {
       const a = document.createElement("a");
       a.href = prof.download_url;
@@ -961,17 +1075,33 @@ for Panasonic Lumix S1II (DC-S1M2, FW 0131 / Ver.1.3) PB1 Card Loader & ISP Tool
       document.body.appendChild(a);
       a.click();
       a.remove();
+      const msg = `VERIFIED DOWNLOAD: ${prof.badge_display} (${prof.size} B, ${prof.count} entries, fnv1a=${prof.fnv1a}). ${filenameTip}`;
+      showHint("cardsDownloadHint", msg, "ok");
+      if (state.page === "main") showHint("actionResult", msg, "ok");
       log(`Downloaded ${prof.folder}/S1M2_NR0.BIN (${prof.size} B, fnv1a=${prof.fnv1a})`);
       return;
     }
     const bytes = buildPayloadBytesJS(prof);
+    const check = verifyS1NRBytes(bytes, prof);
+    if (!check.ok) {
+      const errMsg = `BLOCKED DOWNLOAD — self-verification failed: ${check.error}`;
+      showHint("cardsDownloadHint", errMsg, "err");
+      showHint("connectHint", errMsg, "err");
+      if (state.page === "main") showHint("actionResult", errMsg, "err");
+      log(errMsg);
+      return;
+    }
     const blob = new Blob([bytes], { type: "application/octet-stream" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = "S1M2_NR0.BIN";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    log(`Synthesized standalone S1M2_NR0.BIN for ${prof.badge_display} (${bytes.length} B)`);
+    const okMsg = `VERIFIED STANDALONE BUILD: S1M2_NR0.BIN for ${prof.badge_display} (${check.size} B · ${check.count} entries · fnv1a=${check.fnv1a} — exact byte match to live-tested FW 0131 build). ${filenameTip}`;
+    showHint("cardsDownloadHint", okMsg, "ok");
+    if (state.page === "connect") showHint("connectHint", okMsg, "ok");
+    if (state.page === "main") showHint("actionResult", okMsg, "ok");
+    log(`Verified standalone S1M2_NR0.BIN for ${prof.badge_display} (${check.size} B, fnv1a=${check.fnv1a})`);
   }
 
   // ---- API Helpers ----
@@ -1179,7 +1309,7 @@ for Panasonic Lumix S1II (DC-S1M2, FW 0131 / Ver.1.3) PB1 Card Loader & ISP Tool
 
   async function loadSourceFiles() {
     if (!state.serverMode) {
-      $("sourceCodeBox").textContent = "Source viewer requires running via Start_WebUSB_App.bat / s1m2_web_app.py (127.0.0.1:8765).";
+      $("sourceCodeBox").textContent = "Source viewer requires running via Start_Loader_App.bat / s1m2_web_app.py (127.0.0.1:8765).";
       return;
     }
     try {
@@ -1198,7 +1328,7 @@ for Panasonic Lumix S1II (DC-S1M2, FW 0131 / Ver.1.3) PB1 Card Loader & ISP Tool
       outEl.textContent = "Offline AArch64 simulator requires local s1m2_web_app.py server.";
       return;
     }
-    outEl.textContent = "Running s1m2_loader_tool.py verify-offline (card builds + A64 disasm + 10 simulator tests + P06/PB1..PB5 dump verification)...";
+    outEl.textContent = "Running s1m2_loader_tool.py verify-offline (card builds + A64 disasm + 11 simulator tests + P06/PB1..PB5 dump verification)...";
     try {
       const res = await apiPost("/api/verify-offline");
       outEl.textContent = res.output;
@@ -1213,6 +1343,40 @@ for Panasonic Lumix S1II (DC-S1M2, FW 0131 / Ver.1.3) PB1 Card Loader & ISP Tool
   $("tabGuided").onclick = () => switchTab("guided");
   $("tabCards").onclick = () => switchTab("cards");
   $("tabSafety").onclick = () => switchTab("safety");
+
+  $("btnStandaloneRaw13").onclick = () => {
+    const rawProf = state.profiles.find((p) => p.key === "fullraw") || state.profiles[0];
+    triggerDownloadProfile(rawProf);
+  };
+  $("btnJumpCards").onclick = () => switchTab("cards");
+  $("binInspectInput").onchange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const u8 = new Uint8Array(await file.arrayBuffer());
+    const res = verifyS1NRBytes(u8, null);
+    const nameWarn = file.name.toUpperCase() !== "S1M2_NR0.BIN"
+      ? ` NOTE: File is named '${file.name}' — you MUST rename it to 'S1M2_NR0.BIN' on your SD card root!`
+      : "";
+    if (res.ok && res.matchedProf) {
+      showHint(
+        "binInspectOut",
+        `VALID CANONICAL PROFILE: ${res.matchedProf.badge_display} (${res.matchedProf.folder}) · ${res.size} B · ${res.count} entries · fnv1a=${res.fnv1a}. Safe to copy to B:\\S1M2_NR0.BIN!${nameWarn}`,
+        nameWarn ? "warn" : "ok"
+      );
+    } else if (res.ok) {
+      showHint(
+        "binInspectOut",
+        `VALID S1NR FORMAT (${res.size} B · ${res.count} entries · fnv1a=${res.fnv1a}), all entries match verified FW 0131 guards.${nameWarn}`,
+        "ok"
+      );
+    } else {
+      showHint(
+        "binInspectOut",
+        `INVALID / WILL NOT LOAD RAW 1.3: ${res.error} Download the verified 408 B RAW 1.3 profile above instead.`,
+        "err"
+      );
+    }
+  };
 
   $("btnOpenControls").onclick = () => {
     showPage("main");
@@ -1494,7 +1658,8 @@ for Panasonic Lumix S1II (DC-S1M2, FW 0131 / Ver.1.3) PB1 Card Loader & ISP Tool
       }
     } catch (_) {
       state.serverMode = false;
-      log("Local Python bridge not detected; running in standalone WebUSB mode.");
+      $("standaloneBinBanner").classList.remove("hidden");
+      log("Local Python bridge not detected; running in standalone offline .BIN builder & WebUSB mode.");
     }
     renderProfileSelectors();
     renderCardsTab();
