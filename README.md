@@ -20,6 +20,39 @@ Disable Panasonic Lumix S1II internal noise reduction and sharpening cleanly —
 - **Instant stock fallback:** Power on *without* `S1M2_NR0.BIN` on any card and the camera boots **100% factory stock (`Ver.1.3`)**.
 - **Zero flash writes during shooting:** All ISP switches are flipped only in temporary DRAM at boot, so losing power or pulling a battery mid-shoot cannot corrupt flash.
 
+**Download & Updates:** [https://github.com/JohnDruzbik/lumix-s1ii-raw-lite-loader](https://github.com/JohnDruzbik/lumix-s1ii-raw-lite-loader) (grab the latest ZIP from **Releases** or clone the repository).
+
+---
+
+## How It Works
+
+### 1. What the S1II ISP Normally Applies (21 Stages Disabled)
+Even in **V-Log**, Panasonic's Socionext Milbeaut image pipeline runs multiple noise-reduction, chroma-smoothing, skin-smoothing, and edge-sharpening passes before encoding your internal `4K 400M ALL-I 10-bit 4:2:2` or `6K Open Gate` file. **`05_FULL_RAW_BAYER` (`RAW 1.3`)** dynamically bypasses all **21 verified ISP stages** in active memory:
+- **3-Band Edge Sharpening + EdgeBlend (`4` sites):** Stops high/mid/low-frequency edge haloing and artificial digital crispness.
+- **2D Spatial NR (`3` sites):** Disables luminance/chroma spatial smoothing inside `2D NR` and `CNR_OTF_Y`.
+- **3D Temporal NR Frame Averaging (`4` sites):** Disables temporal motion/grain blending (`3DNR_Set_Alpha`), restoring crisp, natural frame-to-frame grain with zero temporal smearing.
+- **3DNR Spatial (`SPNR Y/C`, `2` sites) + Online Chroma NR (`CSPR`/`CGDK`/`MC`, `3` sites) + Skin LPF (`SLPFCTL`, `1` site):** Prevents flat waxy skin textures and plasticky shadow patches.
+- **Pre-Demosaic Bayer NR (`B2B ELF`, `4` sites):** Disables wavelet smoothing right at the raw Bayer stage prior to demosaicing — giving `4K 400M ALL-I` internal recording natural, RAW-like micro-contrast and grain (especially paired with a physical clip-in OLPF).
+
+### 2. Temporary RAM Mode (Zero Flash Writes)
+When connected in **USB Service Mode (`04DA:2370`)**, `s1m2_nr0_unlocker.py` verifies the camera's firmware entry word (`0x52800021`), checks the adjacent instruction guard word at every target address, patches only **volatile DRAM**, reads every byte back to confirm, and updates **`Body Firmware`** to **`RAW 1.3`** (`0x12131A178`). Pulling the battery clears DRAM and returns the camera to 100% stock.
+
+### 3. Always-On SD Card Mode (`PB1` v3 Cold-Boot Architecture)
+Instead of permanently modifying ISP code in NAND, Always-On installs a single tiny **4-byte branch hook** in `PB1` (`osd_task` @ `0x12120CBE4` -> unused `1024 B` Cortex-A53 zero cave @ `0x12121A200`). On every power-on:
+1. **Calls the stock UI function first** and preserves all AArch64 registers, flags, stack pointer, and 64-bit return values (`x0`/`x1`).
+2. **Enforces 4 passive cold-boot readiness gates** before touching any card I/O:
+   - Gate 1: All post-boot partitions (`PB1..PB5`) have finished loading (`POSTBOOT_STAGE >= 5`).
+   - Gate 2: Panasonic's internal filesystem RPC client is initialized (`FS_INIT_FLAG != 0`).
+   - Gate 3: At least one unchecked card slot shows a valid mounted drive handle (`Slot A` / `Slot B`).
+   - Gate 4: Waits **`WARMUP_TICKS = 15`** display settle ticks (~3–6 seconds from cold boot) so SD mount and Live View bring-up finish cleanly with zero freezes.
+3. **Isolated Per-Slot Retries (`48` each):** Slot 1 (CFexpress `A:\`) and Slot 2 (SD `B:\`) keep separate retry budgets (`retries_a` / `retries_b`), so a fast-mounting empty CFexpress card never starves a slower Slot 2 SD card after battery swaps.
+4. **Atomic Two-Pass Loader & Fast Path:** Reads `S1M2_NR0.BIN` (up to `512 B`), validates the `S1NR` magic, FW `0131` version, **FNV-1a checksum**, and all **24 instruction + adjacent guard words** *before* writing a single ISP word in DRAM, flushes D-cache & I-cache, flips the `Body Firmware: RAW 1.3` menu indicator, and arms a **4-instruction tail-call fast path** (`done_fast = 1`) for zero runtime overhead for the rest of your shoot.
+
+### 4. Built-In Fail-Safes
+- **Never flashes `P06`, `PB3`, `PB5`, bootloader, or permanent EEPROM.**
+- **Zero flash writes during shooting or battery swaps** — losing power mid-recording cannot corrupt NAND.
+- **No card = 100% stock:** Booting without `S1M2_NR0.BIN` leaves every ISP stage completely factory (`Ver.1.3`).
+
 ---
 
 ## Available Card Profiles (`sd_card_profiles\`)
