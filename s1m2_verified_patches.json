@@ -1,0 +1,217 @@
+{
+  "model": "DC-S1M2",
+  "service_id": "DSCD641",
+  "p06_base": "0x11D276000",
+  "patches": [
+    {
+      "name": "R2Y_Ynr_OFF",
+      "group": "nr2d",
+      "va": "0x11e446468",
+      "orig_u32": "0xB92F0003",
+      "patch_u32": "0xB92F001F",
+      "next_u32": "0x79400423",
+      "orig_asm": "str w3, [x0, #0x2f00]",
+      "patch_asm": "str wzr, [x0, #0x2f00]"
+    },
+    {
+      "name": "R2Y_HighEdge_OFF",
+      "group": "sharp",
+      "va": "0x11e4465b0",
+      "orig_u32": "0x39400023",
+      "patch_u32": "0x52800003",
+      "next_u32": "0xD36D1C00",
+      "orig_asm": "ldrb w3, [x1]",
+      "patch_asm": "mov w3, #0"
+    },
+    {
+      "name": "R2Y_MediumEdge_OFF",
+      "group": "sharp",
+      "va": "0x11e446b94",
+      "orig_u32": "0x39400026",
+      "patch_u32": "0x52800006",
+      "next_u32": "0x330000C2",
+      "orig_asm": "ldrb w6, [x1]",
+      "patch_asm": "mov w6, #0"
+    },
+    {
+      "name": "R2Y_LowEdge_OFF",
+      "group": "sharp",
+      "va": "0x11e4473a4",
+      "orig_u32": "0x39400026",
+      "patch_u32": "0x52800006",
+      "next_u32": "0x330000C2",
+      "orig_asm": "ldrb w6, [x1]",
+      "patch_asm": "mov w6, #0"
+    },
+    {
+      "name": "R2Y_EdgeBlend_OFF",
+      "group": "sharp",
+      "va": "0x11e447f38",
+      "orig_u32": "0xB9310003",
+      "patch_u32": "0xB931001F",
+      "next_u32": "0x79400423",
+      "orig_asm": "str w3, [x0, #0x3100]",
+      "patch_asm": "str wzr, [x0, #0x3100]"
+    },
+    {
+      "name": "R2Y_ColorNR_OFF",
+      "group": "nr2d",
+      "va": "0x11e44844c",
+      "orig_u32": "0xB9321402",
+      "patch_u32": "0xB932141F",
+      "next_u32": "0x52800002",
+      "orig_asm": "str w2, [x0, #0x3214]",
+      "patch_asm": "str wzr, [x0, #0x3214]"
+    },
+    {
+      "name": "CNR_OTF_Y_OFF",
+      "group": "nr2d",
+      "va": "0x11e3f09bc",
+      "orig_u32": "0xB9400023",
+      "patch_u32": "0x52800003",
+      "next_u32": "0x33000062",
+      "orig_asm": "ldr w3, [x1]",
+      "patch_asm": "mov w3, #0"
+    },
+    {
+      "name": "3DNR_AlphaSel_Fix",
+      "group": "nr3dmax",
+      "va": "0x11e3e6e14",
+      "orig_u32": "0x39400023",
+      "patch_u32": "0x52800023",
+      "next_u32": "0xD3741C00",
+      "orig_asm": "ldrb w3, [x1]",
+      "patch_asm": "mov w3, #1"
+    },
+    {
+      "name": "3DNR_AlphaMax_B1",
+      "group": "nr3dmax",
+      "va": "0x11e3e6e30",
+      "orig_u32": "0x39400423",
+      "patch_u32": "0x52801FE3",
+      "next_u32": "0x33001C62",
+      "orig_asm": "ldrb w3, [x1, #1]",
+      "patch_asm": "mov w3, #0xff"
+    },
+    {
+      "name": "3DNR_AlphaMax_B2",
+      "group": "nr3dmax",
+      "va": "0x11e3e6e38",
+      "orig_u32": "0x39400823",
+      "patch_u32": "0x52801FE3",
+      "next_u32": "0x33181C62",
+      "orig_asm": "ldrb w3, [x1, #2]",
+      "patch_asm": "mov w3, #0xff"
+    },
+    {
+      "name": "3DNR_AlphaMax_B3",
+      "group": "nr3dmax",
+      "va": "0x11e3e6e40",
+      "orig_u32": "0x39400C21",
+      "patch_u32": "0x52801FE1",
+      "next_u32": "0x33101C22",
+      "orig_asm": "ldrb w1, [x1, #3]",
+      "patch_asm": "mov w1, #0xff"
+    },
+    {
+      "name": "3DNR_Spnr_Y_OFF",
+      "group": "deep_spnr",
+      "va": "0x11e3e8500",
+      "orig_u32": "0x39400042",
+      "patch_u32": "0x52800002",
+      "next_u32": "0x9401a23b",
+      "orig_asm": "ldrb w2, [x2]",
+      "patch_asm": "mov w2, #0"
+    },
+    {
+      "name": "3DNR_Spnr_C_OFF",
+      "group": "deep_spnr",
+      "va": "0x11e3e850c",
+      "orig_u32": "0x39400662",
+      "patch_u32": "0x52800002",
+      "next_u32": "0x8b0102c1",
+      "orig_asm": "ldrb w2, [x19, #1]",
+      "patch_asm": "mov w2, #0"
+    },
+    {
+      "name": "CNR_OTF_C_CSPR_OFF",
+      "group": "deep_cnrc",
+      "va": "0x11e3f0628",
+      "orig_u32": "0xb9100002",
+      "patch_u32": "0xb910001f",
+      "next_u32": "0x52800002",
+      "orig_asm": "str w2, [x0, #0x1000]",
+      "patch_asm": "str wzr, [x0, #0x1000]"
+    },
+    {
+      "name": "CNR_OTF_C_CGDK_OFF",
+      "group": "deep_cnrc",
+      "va": "0x11e3f0638",
+      "orig_u32": "0xb9100802",
+      "patch_u32": "0xb910081f",
+      "next_u32": "0x52800002",
+      "orig_asm": "str w2, [x0, #0x1008]",
+      "patch_asm": "str wzr, [x0, #0x1008]"
+    },
+    {
+      "name": "CNR_OTF_C_MC_OFF",
+      "group": "deep_cnrc",
+      "va": "0x11e3f0648",
+      "orig_u32": "0xb9102002",
+      "patch_u32": "0xb910201f",
+      "next_u32": "0xd2800002",
+      "orig_asm": "str w2, [x0, #0x1020]",
+      "patch_asm": "str wzr, [x0, #0x1020]"
+    },
+    {
+      "name": "R2Y_SkinLpf_OFF",
+      "group": "deep_skin",
+      "va": "0x11e44c4c4",
+      "orig_u32": "0xb9330002",
+      "patch_u32": "0xb933001f",
+      "next_u32": "0x52800002",
+      "orig_asm": "str w2, [x0, #0x3300]",
+      "patch_asm": "str wzr, [x0, #0x3300]"
+    },
+    {
+      "name": "B2B_ELF_N1_5_OFF",
+      "group": "deep_b2b",
+      "va": "0x11e429400",
+      "orig_u32": "0xb9400a60",
+      "patch_u32": "0x52800000",
+      "next_u32": "0x331f0002",
+      "orig_asm": "ldr w0, [x19, #0x8]",
+      "patch_asm": "mov w0, #0"
+    },
+    {
+      "name": "B2B_ELF_N5_9_OFF",
+      "group": "deep_b2b",
+      "va": "0x11e429408",
+      "orig_u32": "0xb9400e60",
+      "patch_u32": "0x52800000",
+      "next_u32": "0x331e0002",
+      "orig_asm": "ldr w0, [x19, #0xc]",
+      "patch_asm": "mov w0, #0"
+    },
+    {
+      "name": "B2B_ELF_F9_OFF",
+      "group": "deep_b2b",
+      "va": "0x11e429410",
+      "orig_u32": "0xb9401260",
+      "patch_u32": "0x52800000",
+      "next_u32": "0x331c0002",
+      "orig_asm": "ldr w0, [x19, #0x10]",
+      "patch_asm": "mov w0, #0"
+    },
+    {
+      "name": "B2B_ELF_LUMI_OFF",
+      "group": "deep_b2b",
+      "va": "0x11e429420",
+      "orig_u32": "0xb9401a60",
+      "patch_u32": "0x52800000",
+      "next_u32": "0x33140002",
+      "orig_asm": "ldr w0, [x19, #0x18]",
+      "patch_asm": "mov w0, #0"
+    }
+  ]
+}

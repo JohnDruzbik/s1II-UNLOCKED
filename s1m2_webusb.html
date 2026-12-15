@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<!--
+UI design language adapted from S5 Unlocker (MIT License, Copyright (c) 2026 Riley Deacon)
+for Panasonic Lumix S1II (DC-S1M2, FW 0131 / Ver.1.3) PB1 Card Loader & ISP Tools.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S1II Unlocker — Raw Lite &amp; Always-On Loader (FW 1.3)</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='0' fill='%23151515'/%3E%3Crect x='24' y='34' width='60' height='40' rx='0' fill='none' stroke='%23C1C1C1' stroke-width='4'/%3E%3Ccircle cx='54' cy='54' r='6.5' fill='%23B8212F'/%3E%3C/svg%3E">
+<style>
+  /* Baxter Design Language — adapted from rileydeacon/s5-unlocker */
+  :root {
+    --board:   #0B0B0B;
+    --ground:  #0E0E0E;
+    --well:    #141414;
+    --surface: #151515;
+    --panel:   #1E1E1E;
+    --hover:   #242424;
+    --open:    #2D2D2D;
+    --on:      #3A3A3A;
+    --pressed: #525252;
+    --edge:    #717171;
+    --dim:     #989898;
+    --light:   #C1C1C1;
+    --needle:  #E8E8E8;
+    --signal:  #B8212F;
+    --signal-soft: rgba(184, 33, 47, 0.14);
+    --ok:      #46B878;
+    --ok-soft: rgba(70, 184, 120, 0.12);
+    --amber:   #D29922;
+    --amber-soft: rgba(210, 153, 34, 0.14);
+    --ease:    cubic-bezier(0.22, 1, 0.36, 1);
+    --sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: var(--board); color: var(--light);
+    font-family: var(--sans); text-wrap: pretty;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    min-height: 100dvh; display: flex; flex-direction: column;
+    background:
+      radial-gradient(960px 540px at 50% 35%, rgba(255,255,255,0.024), transparent 70%),
+      var(--board);
+  }
+  .hidden { display: none !important; }
+  p, li { text-wrap: pretty; }
+  code { font-family: var(--mono); font-size: 0.88em; background: var(--well); border: 1px solid var(--hover); padding: 1px 5px; color: var(--needle); }
+
+  /* Top Chrome */
+  .topbar {
+    width: 100%; max-width: 1080px; margin: 0 auto;
+    padding: 20px 24px 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 11px; }
+  .brand-mark { width: 28px; height: 20px; display: block; }
+  .brand {
+    margin: 0; font-size: 16px; font-weight: 500;
+    color: var(--needle); letter-spacing: -0.015em;
+  }
+  .brand-ver {
+    font-family: var(--mono); font-size: 11px; font-weight: 500;
+    color: var(--dim); padding: 2px 6px; margin-left: 6px;
+    background: var(--surface); border: 1px solid var(--hover); vertical-align: middle;
+  }
+
+  .nav-tabs {
+    display: inline-flex; background: var(--surface); border: 1px solid var(--hover); padding: 3px; gap: 3px;
+  }
+  .nav-tab {
+    appearance: none; background: transparent; border: 1px solid transparent;
+    color: var(--dim); font-family: var(--sans); font-size: 12.5px; font-weight: 500;
+    padding: 7px 13px; cursor: pointer; transition: all 0.16s var(--ease);
+  }
+  .nav-tab:hover { color: var(--light); }
+  .nav-tab.active { background: var(--panel); border-color: var(--open); color: var(--needle); }
+
+  .status {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; background: var(--surface); border: 1px solid var(--hover);
+    font-size: 12px; color: var(--dim); font-family: var(--mono);
+    transition: border-color 0.2s var(--ease), color 0.2s var(--ease);
+  }
+  .status.ready { color: var(--light); border-color: var(--open); }
+  .status.ok { color: #9EE2BA; border-color: rgba(70,184,120,0.45); }
+  .status.armed { color: var(--needle); font-weight: 500; border-color: rgba(184,33,47,0.45); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--edge); flex-shrink: 0; }
+  .dot.ready { background: var(--light); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .dot.armed { background: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
+
+  /* Main Viewport */
+  .viewport {
+    flex: 1; display: flex; align-items: flex-start; justify-content: center;
+    padding: 28px 24px 36px;
+  }
+  .stage-card { width: 100%; max-width: 720px; position: relative; }
+  .stage-wide { width: 100%; max-width: 980px; position: relative; }
+  .screen-anim { animation: stepEnter 0.28s var(--ease) both; }
+  @keyframes stepEnter {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulseDot {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(184,33,47,0.45); }
+    50%      { box-shadow: 0 0 0 9px rgba(184,33,47,0); }
+  }
+
+  /* Typography */
+  .kicker {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--dim); margin: 0 0 10px;
+  }
+  .headline {
+    margin: 0; font-size: 29px; font-weight: 500; line-height: 1.18;
+    color: var(--needle); letter-spacing: -0.025em; text-wrap: balance;
+  }
+  .lead {
+    margin: 12px 0 0; font-size: 14.5px; line-height: 1.55; color: var(--dim); max-width: 640px;
+  }
+  .lead.bright { color: var(--light); }
+  .center { text-align: center; }
+  .center .lead { margin-left: auto; margin-right: auto; text-wrap: balance; }
+  .reticle-wrap { display: flex; justify-content: center; margin-bottom: 20px; }
+  .field-kicker {
+    margin: 20px 0 8px; font-family: var(--mono); font-size: 11px;
+    letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim);
+  }
+
+  /* Prep Grid */
+  .prep-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 28px 0 24px; }
+  @media (max-width: 640px) { .prep-grid { grid-template-columns: 1fr; } }
+  .prep-item { background: var(--surface); border: 1px solid var(--hover); padding: 16px; text-align: left; }
+  .prep-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; background: var(--hover); color: var(--needle);
+    font-family: var(--mono); font-size: 11.5px; font-weight: 500; margin-bottom: 11px;
+  }
+  .prep-title { margin: 0; font-size: 14px; font-weight: 500; color: var(--needle); }
+  .prep-desc { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+
+  /* Progress Rail */
+  .progress-rail { width: 100%; margin: 0 auto 24px; }
+  .rail-meta {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; font-size: 12px; color: var(--dim); font-family: var(--mono);
+  }
+  .back-link {
+    appearance: none; border: none; background: none; padding: 0;
+    color: var(--dim); font-family: var(--sans); font-size: 12.5px;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .back-link:hover:not(:disabled) { color: var(--needle); }
+  .rail-track { height: 2px; background: var(--hover); overflow: hidden; }
+  .rail-fill { height: 100%; width: 25%; background: var(--needle); transition: width 0.34s var(--ease); }
+
+  /* Selection Cards */
+  .choice-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0 0; }
+  @media (max-width: 640px) { .choice-grid-2 { grid-template-columns: 1fr; } }
+  .profile-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 16px 0 0; }
+  .mode-card {
+    appearance: none; width: 100%; text-align: left;
+    background: var(--surface); border: 1px solid var(--hover);
+    padding: 18px; cursor: pointer; display: flex; flex-direction: column; gap: 6px;
+    transition: background 0.16s var(--ease), border-color 0.16s var(--ease), transform 0.16s var(--ease);
+  }
+  .mode-card:hover:not(:disabled) { background: var(--panel); border-color: var(--on); transform: translateY(-1px); }
+  .mode-card:disabled { opacity: 0.55; cursor: not-allowed; }
+  .mode-card.active-ram { background: var(--panel); border-color: var(--light); }
+  .mode-card.active-perm { background: var(--panel); border-color: var(--signal); }
+
+  .choice-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; flex-wrap: wrap; }
+  .choice-tag {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em;
+    color: var(--dim); padding: 2px 7px; background: var(--well); border: 1px solid var(--hover);
+  }
+  .choice-tag.rec { color: #F5B7BC; border-color: rgba(184,33,47,0.45); background: var(--signal-soft); }
+  .choice-tag.ok { color: #9EE2BA; border-color: rgba(70,184,120,0.45); background: var(--ok-soft); }
+  .mode-card.active-ram .choice-tag:not(.rec) { color: var(--needle); border-color: var(--on); }
+  .choice-title { font-size: 15.5px; font-weight: 500; color: var(--needle); margin: 2px 0 0; }
+  .choice-desc { font-size: 12.8px; line-height: 1.48; color: var(--dim); margin: 0; }
+
+  /* Version Disp Preview Box (Riley sv1-wrap style) */
+  .frame-preview {
+    background: var(--surface); border: 1px solid var(--hover); padding: 18px 20px; margin-top: 16px;
+  }
+  .sv1-wrap { display: grid; grid-template-columns: 168px 1fr auto; gap: 20px; align-items: center; }
+  @media (max-width: 640px) { .sv1-wrap { grid-template-columns: 1fr; } }
+  .cam-lcd {
+    background: #08090B; border: 1px solid var(--open); padding: 10px 12px; font-family: var(--mono);
+  }
+  .cam-lcd-hdr { font-size: 9.5px; color: var(--edge); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
+  .cam-lcd-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); padding: 2px 0; }
+  .cam-lcd-row strong { color: var(--needle); font-weight: 600; }
+  .cam-lcd-row .lcd-hi { color: #F5B7BC; font-weight: 600; }
+  .sv1-meta h3 { margin: 0; font-size: 16px; font-weight: 500; color: var(--needle); }
+  .sv1-sub { margin: 4px 0 0; font-family: var(--mono); font-size: 11px; color: var(--dim); line-height: 1.5; }
+  .sv1-metric { text-align: right; padding-left: 18px; border-left: 1px solid var(--hover); }
+  @media (max-width: 640px) { .sv1-metric { text-align: left; padding-left: 0; border-left: none; } }
+  .sv1-num { margin: 0; font-family: var(--mono); font-size: 24px; font-weight: 500; color: var(--needle); line-height: 1.1; }
+  .sv1-lbl { margin: 4px 0 0; font-family: var(--mono); font-size: 10.5px; color: var(--dim); text-transform: uppercase; }
+
+  /* Sheet & Status Rows */
+  .sheet { margin-top: 16px; background: var(--surface); border: 1px solid var(--hover); }
+  .sheet-row {
+    padding: 13px 18px; border-bottom: 1px solid var(--hover);
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .sheet-row:last-child { border-bottom: none; }
+  .row-title { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--needle); }
+  .row-sub { margin: 2px 0 0; font-size: 12px; color: var(--dim); font-family: var(--mono); }
+
+  .pill-badge {
+    font-family: var(--mono); font-size: 11px; padding: 3px 8px; border: 1px solid var(--hover);
+    background: var(--well); color: var(--dim); white-space: nowrap;
+  }
+  .pill-badge.ok { color: #9EE2BA; border-color: rgba(70,184,120,0.45); background: var(--ok-soft); }
+  .pill-badge.warn { color: #ECC86D; border-color: rgba(210,153,34,0.45); background: var(--amber-soft); }
+  .pill-badge.err { color: #F5B7BC; border-color: rgba(184,33,47,0.45); background: var(--signal-soft); }
+
+  /* Summary & Safety Boxes */
+  .summary-box { background: var(--surface); border: 1px solid var(--hover); padding: 8px 18px; margin: 18px 0 16px; }
+  .summary-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 9px 0; border-top: 1px solid var(--hover); font-size: 13px;
+  }
+  .summary-row:first-child { border-top: none; }
+  .summary-k { color: var(--dim); white-space: nowrap; }
+  .summary-v { color: var(--needle); font-weight: 500; text-align: right; font-family: var(--mono); font-size: 12px; }
+
+  .ladder-card {
+    background: var(--surface); border: 1px solid var(--hover); padding: 16px 18px; margin-bottom: 12px;
+  }
+  .ladder-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .ladder-step { font-family: var(--mono); font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .ladder-title { margin: 0; font-size: 14.5px; font-weight: 500; color: var(--needle); }
+  .ladder-desc { margin: 4px 0 12px; font-size: 12.8px; line-height: 1.5; color: var(--dim); }
+
+  .save-box {
+    margin-top: 14px; background: var(--well); border: 1px solid rgba(184,33,47,0.45); padding: 18px 20px;
+  }
+  .save-box p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--light); }
+  .ack-row {
+    display: flex; align-items: center; gap: 10px; margin-top: 12px;
+    cursor: pointer; font-size: 13px; font-weight: 500; color: var(--needle); user-select: none;
+  }
+  .ack-row input { width: 17px; height: 17px; accent-color: var(--signal); cursor: pointer; }
+  .confirm-input {
+    width: 100%; margin-top: 10px; padding: 10px 12px; background: var(--board);
+    border: 1px solid var(--open); color: var(--needle); font-family: var(--mono); font-size: 13px;
+  }
+  .confirm-input:focus { outline: none; border-color: var(--signal); }
+
+  .risk-box { background: var(--well); border: 1px solid var(--open); padding: 16px 18px; margin-top: 14px; }
+
+  /* Buttons */
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+  .actions.center { justify-content: center; }
+  .btn-primary, .btn-signal, .btn-secondary, .btn-subtle {
+    appearance: none; border-radius: 0; font-family: var(--sans);
+    font-size: 13.5px; font-weight: 500; padding: 11px 18px;
+    cursor: pointer; transition: all 0.15s var(--ease); text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary:disabled, .btn-signal:disabled, .btn-secondary:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
+  .btn-primary { background: var(--needle); color: var(--board); border: 1px solid var(--needle); }
+  .btn-primary:hover:not(:disabled) { background: #FFFFFF; transform: translateY(-1px); }
+  .btn-signal { background: var(--signal); color: #FFFFFF; border: 1px solid var(--signal); }
+  .btn-signal:hover:not(:disabled) { background: #CE2837; transform: translateY(-1px); }
+  .btn-secondary { background: var(--panel); color: var(--light); border: 1px solid var(--open); }
+  .btn-secondary:hover:not(:disabled) { background: var(--open); color: var(--needle); }
+  .btn-subtle { background: transparent; color: var(--dim); border: 1px solid transparent; padding: 11px 12px; }
+  .btn-subtle:hover { color: var(--needle); }
+
+  /* Inline banners & code/table displays */
+  .hint-msg {
+    margin: 14px 0 0; padding: 11px 14px; font-size: 12.8px; line-height: 1.5;
+    background: var(--surface); border: 1px solid var(--hover); color: var(--light);
+  }
+  .hint-msg.ok { border-color: rgba(70,184,120,0.45); background: var(--ok-soft); color: #C2F0D5; }
+  .hint-msg.err { border-color: rgba(184,33,47,0.55); background: var(--signal-soft); color: #F5B7BC; }
+  .hint-msg.warn { border-color: rgba(210,153,34,0.45); background: var(--amber-soft); color: #F2D78A; }
+
+  .data-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12.2px; }
+  .data-table th, .data-table td {
+    text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--hover); vertical-align: top;
+  }
+  .data-table th {
+    font-family: var(--mono); font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--dim); background: var(--well);
+  }
+  .data-table td.mono { font-family: var(--mono); font-size: 11.5px; color: var(--needle); }
+
+  .code-viewer {
+    margin: 12px 0 0; padding: 14px; background: var(--ground); border: 1px solid var(--hover);
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.48; color: var(--light);
+    max-height: 440px; overflow: auto; white-space: pre;
+  }
+  .sub-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+  .pill {
+    appearance: none; background: var(--well); border: 1px solid var(--hover);
+    color: var(--dim); font-family: var(--mono); font-size: 11.5px;
+    padding: 6px 11px; cursor: pointer;
+  }
+  .pill:hover { color: var(--light); border-color: var(--on); }
+  .pill.active { background: var(--open); border-color: var(--light); color: var(--needle); }
+
+  /* Compact 2-Page Controls */
+  .main-nav {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--hover); flex-wrap: wrap;
+  }
+  .main-nav-right { display: flex; align-items: center; gap: 8px; }
+  .seg-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  @media (max-width: 640px) { .seg-bar { grid-template-columns: 1fr; } }
+  .seg-btn {
+    appearance: none; text-align: left; background: var(--surface); border: 1px solid var(--hover);
+    padding: 13px 15px; cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+    transition: all 0.15s var(--ease);
+  }
+  .seg-btn:hover { background: var(--panel); border-color: var(--on); }
+  .seg-btn.active-ram { background: var(--panel); border-color: var(--light); }
+  .seg-btn.active-perm { background: var(--panel); border-color: var(--signal); }
+  .seg-title { font-size: 14.5px; font-weight: 500; color: var(--needle); margin: 0; }
+  .seg-sub { font-size: 12px; color: var(--dim); margin: 0; font-family: var(--mono); }
+
+  .pill-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .prof-pill {
+    appearance: none; background: var(--surface); border: 1px solid var(--hover);
+    color: var(--light); font-family: var(--mono); font-size: 12px; font-weight: 500;
+    padding: 8px 13px; cursor: pointer; transition: all 0.15s var(--ease);
+  }
+  .prof-pill:hover { background: var(--panel); border-color: var(--on); color: var(--needle); }
+  .prof-pill.active-ram { background: var(--panel); border-color: var(--light); color: var(--needle); }
+  .prof-pill.active-perm { background: var(--signal-soft); border-color: var(--signal); color: #F5B7BC; }
+
+  .slim-preview {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--hover); padding: 11px 14px; margin-bottom: 16px;
+  }
+  .slim-preview-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .lcd-chip {
+    background: #08090B; border: 1px solid var(--open); padding: 5px 10px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--dim); white-space: nowrap;
+  }
+  .lcd-chip strong { color: #F5B7BC; font-weight: 600; margin-left: 6px; }
+  .slim-meta { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+
+  .chk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  @media (max-width: 640px) { .chk-grid { grid-template-columns: 1fr; } }
+  .chk-chip {
+    background: var(--well); border: 1px solid var(--hover); padding: 8px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-family: var(--mono); font-size: 11px; color: var(--dim);
+  }
+  .chk-chip.ok { border-color: rgba(70,184,120,0.45); background: var(--ok-soft); color: #C2F0D5; }
+  .chk-chip.warn { border-color: rgba(210,153,34,0.45); background: var(--amber-soft); color: #F2D78A; }
+  .chk-chip.err { border-color: rgba(184,33,47,0.55); background: var(--signal-soft); color: #F5B7BC; }
+  .chk-state { font-weight: 600; text-transform: uppercase; font-size: 10px; }
+
+  .adv-details { margin-top: 12px; background: var(--well); border: 1px solid var(--hover); }
+  .adv-details summary {
+    padding: 10px 14px; font-family: var(--mono); font-size: 12px; color: var(--dim);
+    cursor: pointer; user-select: none;
+  }
+  .adv-details summary:hover { color: var(--needle); }
+  .adv-body { padding: 12px 14px 14px; border-top: 1px solid var(--hover); }
+  .btn-compact { padding: 8px 12px; font-size: 12px; }
+
+  /* Diagnostics Bar & Footer */
+  .log-wrap { width: 100%; max-width: 980px; margin: 0 auto 14px; padding: 0 24px; }
+  .log-details { background: var(--well); border: 1px solid var(--hover); }
+  .log-details summary {
+    padding: 9px 14px; font-size: 12px; font-family: var(--mono); color: var(--dim); cursor: pointer; user-select: none;
+  }
+  .log-details summary:hover { color: var(--light); }
+  .log-box {
+    margin: 0; padding: 10px 14px; border-top: 1px solid var(--hover);
+    font-family: var(--mono); font-size: 11px; line-height: 1.45;
+    color: var(--dim); max-height: 190px; overflow: auto; white-space: pre-wrap;
+  }
+  .app-footer {
+    text-align: center; padding: 14px 24px 20px; font-size: 11.5px; color: var(--dim);
+    border-top: 1px solid rgba(255,255,255,0.05);
+  }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand-wrap">
+      <svg class="brand-mark" viewBox="0 0 28 20" aria-hidden="true">
+        <rect x="1" y="1" width="26" height="18" fill="none" stroke="#C1C1C1" stroke-width="1.5"/>
+        <circle cx="14" cy="10" r="2.6" fill="#B8212F"/>
+      </svg>
+      <h1 class="brand">S1II Unlocker <span class="brand-ver">FW 1.3 &middot; PB1</span></h1>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Main workspace tabs">
+      <button id="tabGuided" class="nav-tab active" type="button">Setup</button>
+      <button id="tabCards" class="nav-tab" type="button">SD Card Builder</button>
+      <button id="tabSafety" class="nav-tab" type="button">Loader Code &amp; Safety</button>
+    </nav>
+
+    <div id="statusWrap" class="status">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusLabel">Waiting for S1II</span>
+    </div>
+  </header>
+
+  <main class="viewport">
+
+    <!-- ==================== TAB 1: SETUP (2-PAGE LOW-CLICK WORKSPACE) ==================== -->
+    <section id="panelGuided" class="stage-card screen-anim">
+
+      <!-- Page 1 · Connect Landing -->
+      <div id="viewConnect" class="center">
+        <div class="reticle-wrap">
+          <svg width="112" height="74" viewBox="0 0 112 74" aria-hidden="true">
+            <rect x="1" y="1" width="110" height="72" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+            <path d="M10 13 h9 M93 13 h9 M10 61 h9 M93 61 h9" fill="none" stroke="#3A3A3A" stroke-width="1.2"/>
+            <path d="M50 37 h12 M56 31 v12" fill="none" stroke="#B8212F" stroke-width="1.3"/>
+          </svg>
+        </div>
+        <p class="kicker">DC-S1M2 &middot; FIRMWARE 0131 &middot; PB1</p>
+        <h2 class="headline">Lumix S1II Raw Lite &amp; Always-On Loader</h2>
+        <p class="lead">
+          Turn off noise reduction and sharpening cleanly &mdash; temporarily in RAM or automatically on every boot with <code>S1M2_NR0.BIN</code>.
+        </p>
+
+        <div class="prep-grid">
+          <div class="prep-item">
+            <span class="prep-num">1</span>
+            <p class="prep-title">Prepare SD Card</p>
+            <p class="prep-desc">Put <code>S1M2_NR0.BIN</code> (<code>RAW 1.3</code>) on Slot 2 SD root (<code>B:\</code>).</p>
+          </div>
+          <div class="prep-item">
+            <span class="prep-num">2</span>
+            <p class="prep-title">Service Mode Boot</p>
+            <p class="prep-desc">Power off, hold <code>PLAYBACK + AF-ON + DOWN</code>, switch ON.</p>
+          </div>
+          <div class="prep-item">
+            <span class="prep-num">3</span>
+            <p class="prep-title">Plug USB-C</p>
+            <p class="prep-desc">Skip LCD USB prompt and click Connect Lumix S1II.</p>
+          </div>
+        </div>
+
+        <div class="actions center">
+          <button id="btnConnect" class="btn-primary" type="button">Connect Lumix S1II</button>
+          <button id="btnOpenControls" class="btn-secondary" type="button">Open Controls (No Camera)</button>
+          <button id="btnRunSelfTestLanding" class="btn-subtle" type="button">Run Offline Safety Self-Test</button>
+        </div>
+        <div id="connectHint" class="hint-msg hidden"></div>
+        <pre id="landingSelfTestOut" class="code-viewer hidden" style="text-align:left;max-height:220px;"></pre>
+      </div>
+
+      <!-- Page 2 · Single Unified Control Screen -->
+      <div id="viewMain" class="hidden screen-anim">
+        <div class="main-nav">
+          <button id="btnBackConnect" class="back-link" type="button">&larr; Connect</button>
+          <div class="main-nav-right">
+            <span id="liveMiniBadge" class="pill-badge">Not Connected</span>
+            <button id="btnRefreshLive" class="btn-secondary btn-compact" type="button">Refresh Status</button>
+          </div>
+        </div>
+
+        <!-- Block 1: 1-Click Mode Segmented Bar -->
+        <div class="seg-bar">
+          <button id="cardModeRam" class="seg-btn active-ram" type="button">
+            <p class="seg-title">Temporary RAM</p>
+            <p class="seg-sub">Instant &middot; Zero flash &middot; Battery pull resets</p>
+          </button>
+          <button id="cardModeAlwaysOn" class="seg-btn" type="button">
+            <p class="seg-title">Always On (SD Card)</p>
+            <p class="seg-sub">Auto-loads on every boot via PB1</p>
+          </button>
+        </div>
+
+        <!-- Block 2: 1-Row Profile Pill Strip + Slim Preview -->
+        <div id="profilePillBar" class="pill-strip"></div>
+
+        <div class="slim-preview">
+          <div class="slim-preview-left">
+            <div class="lcd-chip">Body Firmware:<strong id="lcdBodyVer">RAW 1.3</strong></div>
+            <span id="slimPreviewMeta" class="slim-meta">21/21 ISP OFF &middot; 408 B &middot; fnv1a=0x5030ee9f</span>
+          </div>
+          <a id="btnQuickDownload" class="btn-secondary btn-compact" href="/download/05_FULL_RAW_BAYER/S1M2_NR0.BIN">Download S1M2_NR0.BIN</a>
+        </div>
+
+        <!-- Block 3A: Temporary RAM Controls -->
+        <div id="panelApplyRam">
+          <div class="ladder-card">
+            <div class="ladder-head">
+              <div>
+                <p class="ladder-title">Apply Profile to Volatile Camera RAM</p>
+                <p id="ramLiveSummary" class="row-sub" style="margin-top:3px;">Connect camera in Service Mode to read/write live DRAM. Battery pull restores 100% stock.</p>
+              </div>
+              <span id="ramLiveCountPill" class="pill-badge">0/21 OFF</span>
+            </div>
+            <div class="actions" style="margin-top:12px;">
+              <button id="btnApplyRam" class="btn-primary" type="button">Apply RAW 1.3 to Camera RAM</button>
+              <button id="btnRestoreRam" class="btn-secondary" type="button">Restore 100% Stock</button>
+            </div>
+          </div>
+
+          <details class="adv-details">
+            <summary>Show 7 ISP stages &amp; PB1 telemetry</summary>
+            <div class="adv-body" style="padding:0;">
+              <div class="sheet" id="liveStageSheet" style="margin-top:0;border:none;"></div>
+              <div class="sheet" id="liveTelemSheet" style="margin-top:0;border-left:none;border-right:none;border-bottom:none;">
+                <div class="sheet-row">
+                  <div>
+                    <p class="row-title">Menu Indicator (<code>Firmware Version</code>)</p>
+                    <p class="row-sub">Menu &rarr; Wrench &rarr; Others 1 &rarr; Firmware Version</p>
+                  </div>
+                  <span id="liveBadgePill" class="pill-badge">Waiting</span>
+                </div>
+                <div class="sheet-row">
+                  <div>
+                    <p class="row-title">PB1 Hook &amp; Card Loader Telemetry</p>
+                    <p id="liveTelemSub" class="row-sub">Hook @ 0x12120cbe4 &middot; Telem @ 0x12121a5c0</p>
+                  </div>
+                  <span id="liveTelemPill" class="pill-badge">Not Connected</span>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Block 3B: Always-On (PB1 Card Loader) Controls -->
+        <div id="panelApplyAlwaysOn" class="hidden">
+          <div class="ladder-card">
+            <div class="ladder-head">
+              <p class="ladder-title">Step 1 &middot; Run Safe Pre-Check</p>
+              <span class="pill-badge ok">0 FLASH WRITES</span>
+            </div>
+            <p class="ladder-desc" style="margin-bottom:10px;">
+              Checks console, probes the <code>PB1</code> boot hook (6s), dry-runs your SD card in RAM, and verifies <code>PB1</code> flash is clean stock.
+            </p>
+            <button id="btnAutoPrecheck" class="btn-primary" type="button">Run 1-Click Safe Pre-Check (0 Flash)</button>
+            <div class="chk-grid">
+              <div id="chkConsole" class="chk-chip"><span>1. Console (04DA:FFFE)</span><span class="chk-state">WAIT</span></div>
+              <div id="chkRamDryRun" class="chk-chip"><span>2. PB1 Hook + SD Card</span><span class="chk-state">WAIT</span></div>
+              <div id="chkFlashStock" class="chk-chip"><span>3. PB1 Flash Clean</span><span class="chk-state">WAIT</span></div>
+            </div>
+          </div>
+
+          <div class="save-box" style="margin-top:0;">
+            <p><strong>Step 2 &middot; One-Time Permanent Install (<code>PB1</code>):</strong> Battery must be above 50%. Do NOT unplug USB-C or switch camera off. Cave (<code>0x03e64200</code>) is written &amp; verified BEFORE hook (<code>0x03e56be4</code>).</p>
+            <label class="ack-row" for="ackInstallPb1">
+              <input id="ackInstallPb1" type="checkbox">
+              <span>Pre-check passed, battery is above 50%, and I will keep USB-C plugged in</span>
+            </label>
+            <input id="inputConfirmInstall" class="confirm-input" type="text" placeholder="Type YES_INSTALL_PB1_LOADER to enable install button" autocomplete="off">
+            <div class="actions" style="margin-top:12px;">
+              <button id="btnInstallAlwaysOn" class="btn-signal" type="button" disabled>Install Always-On Loader to PB1</button>
+            </div>
+          </div>
+
+          <details class="adv-details">
+            <summary>Manual step buttons &amp; Uninstall PB1</summary>
+            <div class="adv-body">
+              <p class="row-sub" style="margin-bottom:10px;">Run individual diagnostic stages separately if needed:</p>
+              <div class="actions" style="margin-top:0;margin-bottom:14px;">
+                <button id="btnEnableConsole" class="btn-secondary btn-compact" type="button">Enable Temp Console</button>
+                <button id="btnProbeHooks" class="btn-secondary btn-compact" type="button">6s Hook Probe</button>
+                <button id="btnTestRamLoader" class="btn-secondary btn-compact" type="button">RAM Dry-Run</button>
+                <button id="btnFlashReadCheck" class="btn-secondary btn-compact" type="button">Read-Only Flash Check</button>
+              </div>
+              <div class="risk-box" style="margin-top:0;">
+                <p class="ladder-title">Return Camera to 100% Factory Stock (Uninstall <code>PB1</code>)</p>
+                <p class="ladder-desc" style="margin-top:4px;">Restores stock 4-byte hook first, verifies, then zeroes the 1024 B <code>PB1</code> cave. Requires <code>04DA:FFFE</code> console.</p>
+                <label class="ack-row" for="ackUninstallPb1">
+                  <input id="ackUninstallPb1" type="checkbox">
+                  <span>I want to restore <code>PB1</code> flash to 100% stock</span>
+                </label>
+                <input id="inputConfirmUninstall" class="confirm-input" type="text" placeholder="Type YES_UNINSTALL to enable uninstall button" autocomplete="off">
+                <div class="actions" style="margin-top:12px;">
+                  <button id="btnUninstallAlwaysOn" class="btn-secondary" type="button" disabled>Restore Stock PB1 Flash</button>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div id="actionResult" class="hint-msg hidden"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SD CARD BUILDER ==================== -->
+    <section id="panelCards" class="stage-wide hidden screen-anim">
+      <p class="kicker">OFFLINE CARD PAYLOADS &middot; S1NR v1 &middot; FNV-1A VERIFIED</p>
+      <h2 class="headline">SD / CFexpress Card Profiles (<code>S1M2_NR0.BIN</code>)</h2>
+      <p class="lead">
+        Copy your chosen <code>S1M2_NR0.BIN</code> onto the root of your Slot 2 SD card (<code>B:\S1M2_NR0.BIN</code>) or Slot 1 CFexpress card (<code>A:\S1M2_NR0.BIN</code>). Keep footage on CFexpress so swapping/formatting never removes your profile.
+      </p>
+
+      <div id="cardsGrid" class="profile-grid" style="margin-top:22px;"></div>
+
+      <div class="ladder-card" style="margin-top:18px;">
+        <p class="ladder-title">On-Camera 2-Second Confirmation + Instant Revert</p>
+        <p class="ladder-desc" style="margin-bottom:0;">
+          Open <code>Menu &rarr; Wrench (Setup) &rarr; Others 1 &rarr; Firmware Version</code> &mdash; Body Firmware will read <code>RAW 1.3</code> (or your chosen profile), while Lens Firmware stays 100% stock. Want 100% stock back on a shoot? Pop out the Slot 2 SD card and pull the battery for 3 seconds.
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LOADER CODE & SAFETY ==================== -->
+    <section id="panelSafety" class="stage-wide hidden screen-anim">
+      <p class="kicker">ARCHITECTURE AUDIT &middot; RILEY S5 &rarr; LUMIX S1II FW 0131</p>
+      <h2 class="headline">Loader Source Code &amp; Hardware Safety</h2>
+      <p class="lead">Inspect the exact AArch64 card loader, cache-coherent flash helper, and all 21 FW <code>0131</code> ISP patch anchors.</p>
+
+      <div class="ladder-card" style="margin-top:20px;">
+        <p class="ladder-title">Riley Deacon <code>s5-unlocker</code> Architecture &rarr; Lumix S1II <code>PB1</code> Port</p>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Riley S5 (<code>s5-unlocker</code>)</th>
+              <th>This Tool (Lumix S1II FW 0131)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Boot Hook Site</td>
+              <td class="mono">0x866930EA (PB2, 4B BL)</td>
+              <td class="mono">0x12120CBE4 (PB1 osd_task @ flash 0x03E56BE4, 0x97FD89F7 &rarr; 0x94003587)</td>
+            </tr>
+            <tr>
+              <td>Code Cave</td>
+              <td class="mono">PB2 end cave (Thumb-16)</td>
+              <td class="mono">0x12121A200..0x12121A5FF (1024 B PB1 Cortex-A53 veneer zero cave @ flash 0x03E64200)</td>
+            </tr>
+            <tr>
+              <td>Loader Entry &amp; ABI</td>
+              <td class="mono">Fast-path check + return</td>
+              <td class="mono">4-insn tail-call fast path + preserves x0..x7 args, 64-bit x0/x1 return, x19..x30, sp</td>
+            </tr>
+            <tr>
+              <td>Boot Verification</td>
+              <td class="mono">PB2 unverified flash</td>
+              <td class="mono">P06 loader 0x11DAE2C90 proven 0 checksum/CRC/signature on PB1..PB5</td>
+            </tr>
+            <tr>
+              <td>Card Retry Handling</td>
+              <td class="mono">Retry on unmounted slot</td>
+              <td class="mono">4 cold-boot safety gates (PB1..PB5, FS init, card mount, 15-tick settle) + isolated 48-retry budgets per slot (A:\ &amp; B:\)</td>
+            </tr>
+            <tr>
+              <td>CPU Cache Flush</td>
+              <td class="mono">DCCISW + I-cache inval</td>
+              <td class="mono">FN_DCACHE_CLEAN + FN_ICACHE_INVAL via HJ Shell before jump</td>
+            </tr>
+            <tr>
+              <td>Safe Write Order</td>
+              <td class="mono">Cave first &rarr; Hook last</td>
+              <td class="mono">PB1 cave (0x03E64200) &rarr; verify &rarr; 4B hook (0x03E56BE4) &rarr; verify; uninstall reverses</td>
+            </tr>
+            <tr>
+              <td>Recovery</td>
+              <td class="mono">3-btn Service Mode + PB2</td>
+              <td class="mono">Remove SD card + 3s battery pull (P06 3-btn Service Mode + PB5 HJ Shell never flashed)</td>
+            </tr>
+            <tr>
+              <td>Menu Indicator</td>
+              <td class="mono">Rec Quality strings</td>
+              <td class="mono">Body Firmware badge: RAW 1.3 / PR0+1.3 / PR0 1.3 / Ver.1.3</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="ladder-card">
+        <div class="ladder-head">
+          <p class="ladder-title">7 Hardware Safety Invariants &amp; Automated Self-Test</p>
+          <button id="btnRunSelfTestTab" class="btn-primary" type="button" style="padding:8px 14px;font-size:12.5px;">Run Offline Safety Self-Test</button>
+        </div>
+        <p class="ladder-desc">
+          Never writes <code>P06</code>, <code>PB3</code>, <code>PB5</code> flash, bootloader, or permanent <code>EEPROM</code>. Validates FNV-1a checksum + FW entry sentinel <code>0x52800021</code> + two-pass instruction/adjacent-word guards + 11 AArch64 simulator scenarios before a single ISP instruction is modified.
+        </p>
+        <pre id="tabSelfTestOut" class="code-viewer hidden" style="max-height:240px;"></pre>
+      </div>
+
+      <div class="ladder-card">
+        <p class="ladder-title">Verified Loader &amp; Bridge Source Code</p>
+        <div class="sub-tabs" id="sourceTabs">
+          <button class="pill active" data-src="s1m2_a64_loader.py" type="button">s1m2_a64_loader.py</button>
+          <button class="pill" data-src="s1m2_loader_tool.py" type="button">s1m2_loader_tool.py</button>
+          <button class="pill" data-src="s1m2_card_builder.py" type="button">s1m2_card_builder.py</button>
+          <button class="pill" data-src="s1m2_verified_patches.json" type="button">s1m2_verified_patches.json</button>
+        </div>
+        <pre id="sourceCodeBox" class="code-viewer">Loading verified source code...</pre>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="log-wrap">
+    <details class="log-details">
+      <summary>Diagnostics &amp; Hardware Bridge Log</summary>
+      <pre id="logBox" class="log-box">Ready. Pre-selected profile: RAW 1.3 (Raw Lite — 21 ISP sites OFF).</pre>
+    </details>
+  </div>
+
+  <footer class="app-footer">
+    Lumix S1II (DC-S1M2 FW 0131) Unofficial Loader &middot; Baxter UI adapted from Riley Deacon (MIT) &middot; Verify in Temporary RAM before Always-On PB1 install.
+  </footer>
+
+<script>
+(() => {
+  // Static embedded fallback data (used only when opened standalone without s1m2_web_app.py)
+  const FALLBACK_PATCHES = [
+    { name: "R2Y_Ynr_OFF",        group: "nr2d",      va: "0x11e446468", orig_u32: "0xB92F0003", patch_u32: "0xB92F001F", next_u32: "0x79400423" },
+    { name: "R2Y_HighEdge_OFF",   group: "sharp",     va: "0x11e4465b0", orig_u32: "0x39400023", patch_u32: "0x52800003", next_u32: "0xD36D1C00" },
+    { name: "R2Y_MediumEdge_OFF", group: "sharp",     va: "0x11e446b94", orig_u32: "0x39400026", patch_u32: "0x52800006", next_u32: "0x330000C2" },
+    { name: "R2Y_LowEdge_OFF",    group: "sharp",     va: "0x11e4473a4", orig_u32: "0x39400026", patch_u32: "0x52800006", next_u32: "0x330000C2" },
+    { name: "R2Y_EdgeBlend_OFF",  group: "sharp",     va: "0x11e447f38", orig_u32: "0xB9310003", patch_u32: "0xB931001F", next_u32: "0x79400423" },
+    { name: "R2Y_ColorNR_OFF",    group: "nr2d",      va: "0x11e44844c", orig_u32: "0xB9321402", patch_u32: "0xB932141F", next_u32: "0x52800002" },
+    { name: "CNR_OTF_Y_OFF",      group: "nr2d",      va: "0x11e3f09bc", orig_u32: "0xB9400023", patch_u32: "0x52800003", next_u32: "0x33000062" },
+    { name: "3DNR_AlphaSel_Fix",  group: "nr3dmax",   va: "0x11e3e6e14", orig_u32: "0x39400023", patch_u32: "0x52800023", next_u32: "0xD3741C00" },
+    { name: "3DNR_AlphaMax_B1",   group: "nr3dmax",   va: "0x11e3e6e30", orig_u32: "0x39400423", patch_u32: "0x52801FE3", next_u32: "0x33001C62" },
+    { name: "3DNR_AlphaMax_B2",   group: "nr3dmax",   va: "0x11e3e6e38", orig_u32: "0x39400823", patch_u32: "0x52801FE3", next_u32: "0x33181C62" },
+    { name: "3DNR_AlphaMax_B3",   group: "nr3dmax",   va: "0x11e3e6e40", orig_u32: "0x39400C21", patch_u32: "0x52801FE1", next_u32: "0x33101C22" },
+    { name: "3DNR_Spnr_Y_OFF",    group: "deep_spnr", va: "0x11e3e8500", orig_u32: "0x39400042", patch_u32: "0x52800002", next_u32: "0x9401a23b" },
+    { name: "3DNR_Spnr_C_OFF",    group: "deep_spnr", va: "0x11e3e850c", orig_u32: "0x39400662", patch_u32: "0x52800002", next_u32: "0x8b0102c1" },
+    { name: "CNR_OTF_C_CSPR_OFF", group: "deep_cnrc", va: "0x11e3f0628", orig_u32: "0xb9100002", patch_u32: "0xb910001f", next_u32: "0x52800002" },
+    { name: "CNR_OTF_C_CGDK_OFF", group: "deep_cnrc", va: "0x11e3f0638", orig_u32: "0xb9100802", patch_u32: "0xb910081f", next_u32: "0x52800002" },
+    { name: "CNR_OTF_C_MC_OFF",   group: "deep_cnrc", va: "0x11e3f0648", orig_u32: "0xb9102002", patch_u32: "0xb910201f", next_u32: "0xd2800002" },
+    { name: "R2Y_SkinLpf_OFF",    group: "deep_skin", va: "0x11e44c4c4", orig_u32: "0xb9330002", patch_u32: "0xb933001f", next_u32: "0x52800002" },
+    { name: "B2B_ELF_N1_5_OFF",   group: "deep_b2b",  va: "0x11e429400", orig_u32: "0xb9400a60", patch_u32: "0x52800000", next_u32: "0x331f0002" },
+    { name: "B2B_ELF_N5_9_OFF",   group: "deep_b2b",  va: "0x11e429408", orig_u32: "0xb9400e60", patch_u32: "0x52800000", next_u32: "0x331e0002" },
+    { name: "B2B_ELF_F9_OFF",     group: "deep_b2b",  va: "0x11e429410", orig_u32: "0xb9401260", patch_u32: "0x52800000", next_u32: "0x331c0002" },
+    { name: "B2B_ELF_LUMI_OFF",   group: "deep_b2b",  va: "0x11e429420", orig_u32: "0xb9401a60", patch_u32: "0x52800000", next_u32: "0x33140002" },
+  ];
+
+  const GROUP_ORDER = ["sharp", "nr2d", "nr3dmax", "deep_spnr", "deep_cnrc", "deep_skin", "deep_b2b"];
+  const GROUP_LABELS = {
+    sharp:     "3-Band Sharpening + EdgeBlend",
+    nr2d:      "2D Spatial NR (Luma / Chroma / OTF)",
+    nr3dmax:   "3D Temporal NR (Frame Averaging)",
+    deep_spnr: "3DNR Spatial NR (SPNR0 / SPNR1)",
+    deep_cnrc: "Online Chroma NR (CSPR / CGDK / MC)",
+    deep_skin: "Skin-Tone Smoothing LPF (SLPFCTL)",
+    deep_b2b:  "Pre-Demosaic Bayer NR (B2B ELF)",
+  };
+
+  const FALLBACK_PROFILES = [
+    { folder: "05_FULL_RAW_BAYER", key: "fullraw", title: "RAW 1.3 — Raw Lite (Full Raw-Bayer)", recommended: true,
+      note: "21 ISP sites OFF (Core + Deep + Pre-Demosaic B2B ELF). Closest match to ProRes RAW inside 4K downsampled 400M ALL-I 4:2:2.",
+      badge_4chars: "RAW ", badge_display: "RAW 1.3", groups: [...GROUP_ORDER], size: 408, count: 24, isp_count: 21, fnv1a: "0x5030ee9f" },
+    { folder: "04_DEEP_NO_BAYER", key: "deep", title: "PR0+ 1.3 — Deep Processing OFF", recommended: false,
+      note: "17 ISP sites OFF (Core 11 + SPNR + Online Chroma NR + SkinLpf; leaves pre-demosaic Bayer B2B ELF stock).",
+      badge_4chars: "PR0+", badge_display: "PR0+1.3", groups: ["sharp","nr2d","nr3dmax","deep_spnr","deep_cnrc","deep_skin"], size: 344, count: 20, isp_count: 17, fnv1a: "0x5bcee6ab" },
+    { folder: "01_ALLMAX_NR0_SHARP0", key: "allmax", title: "PR0 1.3 — Core 0% Processing (Live-Tested)", recommended: false,
+      note: "11 live-tested core ISP sites OFF (3-Band Sharpening + EdgeBlend + 2D Spatial NR + 3D Temporal NR).",
+      badge_4chars: "PR0 ", badge_display: "PR0 1.3", groups: ["sharp","nr2d","nr3dmax"], size: 248, count: 14, isp_count: 11, fnv1a: "0x49331abb" },
+    { folder: "02_R2Y_NO_3DNR", key: "r2y", title: "R2Y 1.3 — Sharpening & 2D NR OFF", recommended: false,
+      note: "7 ISP sites OFF (Sharpening + 2D Spatial NR + CNR_OTF_Y; keeps stock 3D Temporal NR).",
+      badge_4chars: "R2Y ", badge_display: "R2Y 1.3", groups: ["sharp","nr2d"], size: 184, count: 10, isp_count: 7, fnv1a: "0xed439647" },
+    { folder: "03_SHARP_ONLY", key: "sharp", title: "SH0 1.3 — 3-Band Sharpening OFF Only", recommended: false,
+      note: "4 ISP sites OFF (High/Med/Low Edge + EdgeBlend; keeps all factory NR active).",
+      badge_4chars: "SH0 ", badge_display: "SH0 1.3", groups: ["sharp"], size: 136, count: 7, isp_count: 4, fnv1a: "0x643d3c10" },
+  ];
+
+  const state = {
+    serverMode: false,
+    profiles: FALLBACK_PROFILES,
+    patches: FALLBACK_PATCHES,
+    sourceFiles: null,
+    activeSourceKey: "s1m2_a64_loader.py",
+    method: "ram",          // "ram" | "alwayson"
+    selectedKey: "fullraw", // Pre-selected RAW 1.3 — Raw Lite
+    page: "connect",        // "connect" | "main"
+    live: null,             // latest /api/detect or WebUSB snapshot
+    usbDev: null,
+    cksum15: null,
+    epOut: 1,
+    epIn: 1,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function log(msg) {
+    const el = $("logBox");
+    const ts = new Date().toTimeString().slice(0, 8);
+    el.textContent += `\n[${ts}] ${msg}`;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function showHint(elId, msg, kind = "ok") {
+    const el = $(elId);
+    el.textContent = msg;
+    el.className = `hint-msg ${kind}`;
+    el.classList.remove("hidden");
+  }
+
+  function hideHint(elId) {
+    $(elId).classList.add("hidden");
+  }
+
+  function getSelectedProfile() {
+    return state.profiles.find((p) => p.key === state.selectedKey) || state.profiles[0];
+  }
+
+  function setStatusPill(text, cls) {
+    const wrap = $("statusWrap");
+    const dot = $("statusDot");
+    wrap.className = "status" + (cls ? " " + cls : "");
+    dot.className = "dot" + (cls ? " " + cls : "");
+    $("statusLabel").textContent = text;
+  }
+
+  // ---- Pure-JS WebUSB Fallback (for Android Chrome / static hosting) ----
+  const P06_BASE = 0x11D276000n, EXPECTED_ENTRY = 0x52800021;
+  const DRAM_BASE = 0x400000000n, VA_TO_PA = 0x300000000n;
+  const VERDISP_LDR_VA = 0x12131A178n, VERDISP_LDR_STOCK = 0xFD4556C0, VERDISP_LDR_PATCH = 0xFD455EC0, VERDISP_LDR_NEXT = 0xFD003FE0;
+  const VERDISP_SLOT_VA = 0x12131AAB8n, VERDISP_SLOT_NEXT = 0xD10403FF;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sum13 = (a, endIdx) => { let s = 0; for (let i = 1; i < endIdx; i++) s = (s + a[i]) & 0xFF; return s; };
+  const vaToWidx = (va) => Number(((va + VA_TO_PA) - DRAM_BASE) >> 1n);
+
+  async function usbCtl(idx) {
+    const r = await state.usbDev.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0, value: 0, index: idx });
+    if (r.status !== "ok") throw new Error("USB controlTransferOut failed: " + r.status);
+  }
+  async function usbXfer16(tx, gapMs) {
+    await usbCtl(0);
+    const wr = await state.usbDev.transferOut(state.epOut, tx);
+    if (wr.status !== "ok") throw new Error("USB transferOut failed");
+    await sleep(gapMs);
+    await usbCtl(1);
+    const t = await state.usbDev.transferIn(state.epIn, 1);
+    if (t.status !== "ok" || t.data.byteLength !== 1 || t.data.getUint8(0) !== 0x08) throw new Error("Unexpected type byte");
+    await usbCtl(1);
+    const r = await state.usbDev.transferIn(state.epIn, 16);
+    if (r.status !== "ok" || r.data.byteLength !== 16) throw new Error("Short 16B reply");
+    return new Uint8Array(r.data.buffer, r.data.byteOffset, 16);
+  }
+  async function usbRead16(va) {
+    const tx = new Uint8Array(16);
+    tx[0] = 8; tx[2] = 0xFF; tx[3] = 0x75;
+    new DataView(tx.buffer).setUint32(4, vaToWidx(va), true);
+    tx[14] = sum13(tx, 14);
+    const rep = await usbXfer16(tx, 25);
+    if (rep[0] !== 8 || rep[3] !== 0x36 || rep[14] !== sum13(rep, 14) || rep[15] !== 0) throw new Error("OP 0x75 read failed");
+    return rep[4] | (rep[5] << 8);
+  }
+  async function usbRead32(va) {
+    const lo = await usbRead16(va);
+    const hi = await usbRead16(va + 2n);
+    return (lo | (hi << 16)) >>> 0;
+  }
+  async function usbWrite16(va, val16) {
+    const modes = state.cksum15 !== null ? [state.cksum15] : [true, false];
+    for (const m15 of modes) {
+      const tx = new Uint8Array(16);
+      tx[0] = 8; tx[2] = 0xFF; tx[3] = 0x76;
+      const dv = new DataView(tx.buffer);
+      dv.setUint32(4, vaToWidx(va), true);
+      dv.setUint16(8, val16 & 0xFFFF, true);
+      if (m15) tx[15] = sum13(tx, 15); else tx[14] = sum13(tx, 14);
+      const rep = await usbXfer16(tx, 20);
+      if (rep[0] === 8 && rep[3] === 0x01 && rep[15] === 0 && (rep[4] | (rep[5] << 8)) === 0) {
+        state.cksum15 = m15; await sleep(10); return;
+      }
+    }
+    throw new Error("OP 0x76 write rejected");
+  }
+  async function usbWrite32Verified(va, val32) {
+    const lo = val32 & 0xFFFF, hi = (val32 >>> 16) & 0xFFFF;
+    if ((await usbRead16(va)) !== lo) await usbWrite16(va, lo);
+    if ((await usbRead16(va + 2n)) !== hi) await usbWrite16(va + 2n, hi);
+    if ((await usbRead32(va)) !== (val32 >>> 0)) throw new Error("Readback mismatch");
+  }
+  async function usbDetectSnapshot() {
+    const states = [];
+    for (const p of state.patches) {
+      const va = BigInt(p.va);
+      const cur = await usbRead32(va), nxt = await usbRead32(va + 4n);
+      const orig = parseInt(p.orig_u32, 16) >>> 0, patch = parseInt(p.patch_u32, 16) >>> 0, expNxt = parseInt(p.next_u32, 16) >>> 0;
+      const st = nxt !== expNxt ? "CONTEXT_ERR" : (cur === orig ? "STOCK" : (cur === patch ? "PATCHED" : "OTHER"));
+      states.push({ ...p, cur, st });
+    }
+    const ldr = await usbRead32(VERDISP_LDR_VA);
+    let badge = "Ver.1.3 (Factory Stock)";
+    if (ldr === VERDISP_LDR_PATCH) {
+      const w0 = await usbRead32(VERDISP_SLOT_VA), w1 = await usbRead32(VERDISP_SLOT_VA + 4n);
+      const bytes = new Uint8Array([w0 & 255, (w0 >> 8) & 255, (w0 >> 16) & 255, (w0 >> 24) & 255, w1 & 255, (w1 >> 8) & 255, (w1 >> 16) & 255, (w1 >> 24) & 255]);
+      let s = "";
+      for (let i = 0; i < 8; i += 2) { const c = bytes[i] | (bytes[i + 1] << 8); if (c) s += String.fromCharCode(c); }
+      badge = `${s}1.3 (ACTIVE)`;
+    }
+    const groups = GROUP_ORDER.map((g) => {
+      const items = states.filter((x) => x.group === g);
+      const nOff = items.filter((x) => x.st === "PATCHED").length;
+      const nOn = items.filter((x) => x.st === "STOCK").length;
+      return { group: g, label: GROUP_LABELS[g], total: items.length, patched: nOff, stock: nOn,
+        state: nOff === items.length ? "OFF" : (nOn === items.length ? "STOCK" : "MIXED") };
+    });
+    const patchedCount = states.filter((x) => x.st === "PATCHED").length;
+    return {
+      connected: true, transport: "webusb", mode_label: "WebUSB Service Mode (04DA:2370)",
+      verdisp_badge: badge, groups, patched_count: patchedCount, total_count: states.length,
+      hook_state: "WEBUSB_DIRECT",
+      verdict: patchedCount === states.length ? "FULL RAW-BAYER 100% OFF" : `${patchedCount}/${states.length} bypassed`,
+    };
+  }
+
+  function buildPayloadBytesJS(prof) {
+    const selected = state.patches.filter((p) => prof.groups.includes(p.group));
+    const b4 = prof.badge_4chars;
+    const u16 = new Uint8Array(8);
+    for (let i = 0; i < 4; i++) u16[i * 2] = b4.charCodeAt(i);
+    const dv16 = new DataView(u16.buffer);
+    const w0 = dv16.getUint32(0, true), w1 = dv16.getUint32(4, true);
+    const entries = [
+      ...selected.map((p) => ({ va: BigInt(p.va), orig: parseInt(p.orig_u32, 16) >>> 0, patch: parseInt(p.patch_u32, 16) >>> 0, next: parseInt(p.next_u32, 16) >>> 0 })),
+      { va: 0x12131AAB8n, orig: 0, patch: w0, next: 0 },
+      { va: 0x12131AABCn, orig: 0, patch: w1, next: 0xD10403FF },
+      { va: 0x12131A178n, orig: 0xFD4556C0, patch: 0xFD455EC0, next: 0xFD003FE0 },
+    ];
+    const buf = new ArrayBuffer(24 + entries.length * 16);
+    const dv = new DataView(buf), u8 = new Uint8Array(buf);
+    dv.setUint32(0, 0x524E3153, true);
+    dv.setUint32(4, 0x00010131, true);
+    dv.setUint32(8, 0x52800021, true);
+    dv.setUint32(12, entries.length, true);
+    dv.setUint32(16, 0, true);
+    dv.setUint32(20, 0, true);
+    entries.forEach((e, idx) => {
+      const o = 24 + idx * 16;
+      dv.setUint32(o, Number(e.va - P06_BASE) >>> 0, true);
+      dv.setUint32(o + 4, e.orig, true);
+      dv.setUint32(o + 8, e.patch, true);
+      dv.setUint32(o + 12, e.next, true);
+    });
+    let h = 0x811C9DC5;
+    for (let i = 0; i < u8.length; i++) {
+      if (i >= 16 && i < 20) continue;
+      h ^= u8[i];
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    dv.setUint32(16, h, true);
+    return u8;
+  }
+
+  function triggerDownloadProfile(prof) {
+    if (state.serverMode && prof.download_url) {
+      const a = document.createElement("a");
+      a.href = prof.download_url;
+      a.download = "S1M2_NR0.BIN";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      log(`Downloaded ${prof.folder}/S1M2_NR0.BIN (${prof.size} B, fnv1a=${prof.fnv1a})`);
+      return;
+    }
+    const bytes = buildPayloadBytesJS(prof);
+    const blob = new Blob([bytes], { type: "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "S1M2_NR0.BIN";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    log(`Synthesized standalone S1M2_NR0.BIN for ${prof.badge_display} (${bytes.length} B)`);
+  }
+
+  // ---- API Helpers ----
+  async function apiGet(url) {
+    const r = await fetch(url, { cache: "no-store" });
+    return await r.json();
+  }
+  async function apiPost(url, payload = {}) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+
+  // ---- UI Rendering ----
+  function switchTab(tab) {
+    $("tabGuided").classList.toggle("active", tab === "guided");
+    $("tabCards").classList.toggle("active", tab === "cards");
+    $("tabSafety").classList.toggle("active", tab === "safety");
+    $("panelGuided").classList.toggle("hidden", tab !== "guided");
+    $("panelCards").classList.toggle("hidden", tab !== "cards");
+    $("panelSafety").classList.toggle("hidden", tab !== "safety");
+    if (tab === "safety" && !state.sourceFiles) loadSourceFiles();
+  }
+
+  function renderProfileSelectors() {
+    const barEl = $("profilePillBar");
+    barEl.innerHTML = "";
+    state.profiles.forEach((p) => {
+      const active = p.key === state.selectedKey;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "prof-pill" + (active ? (state.method === "alwayson" ? " active-perm" : " active-ram") : "");
+      btn.textContent = p.recommended ? `${p.badge_display} ★` : p.badge_display;
+      btn.title = `${p.title} (${p.isp_count}/21 ISP OFF)`;
+      btn.onclick = () => {
+        state.selectedKey = p.key;
+        renderProfileSelectors();
+        renderPreviewAndSummary();
+      };
+      barEl.appendChild(btn);
+    });
+  }
+
+  function renderCardsTab() {
+    const grid = $("cardsGrid");
+    grid.innerHTML = "";
+    state.profiles.forEach((p) => {
+      const card = document.createElement("div");
+      card.className = "ladder-card";
+      if (p.recommended) card.style.borderColor = "rgba(184,33,47,0.5)";
+      card.innerHTML = `
+        <div class="ladder-head">
+          <span class="choice-tag ${p.recommended ? "rec" : ""}">${p.recommended ? "RECOMMENDED FOR RAW LITE" : p.folder}</span>
+          <span class="choice-tag">${p.size} B &middot; ${p.count} entries &middot; fnv1a=${p.fnv1a}</span>
+        </div>
+        <p class="ladder-title">${p.title}</p>
+        <p class="ladder-desc">${p.note} &mdash; Shows <code>Body Firmware: ${p.badge_display}</code> on camera.</p>
+        <div class="actions" style="margin-top:8px;">
+          <button class="${p.recommended ? "btn-signal" : "btn-secondary"}" type="button">Download S1M2_NR0.BIN (${p.badge_display})</button>
+        </div>
+      `;
+      card.querySelector("button").onclick = () => triggerDownloadProfile(p);
+      grid.appendChild(card);
+    });
+  }
+
+  function renderPreviewAndSummary() {
+    const p = getSelectedProfile();
+    $("lcdBodyVer").textContent = p.badge_display;
+    $("slimPreviewMeta").textContent = `${p.isp_count}/21 ISP OFF · ${p.size} B · fnv1a=${p.fnv1a}`;
+
+    const dlBtn = $("btnQuickDownload");
+    dlBtn.textContent = `Download ${p.badge_display} (${p.size} B)`;
+    dlBtn.href = p.download_url || "#";
+    dlBtn.onclick = (e) => { if (!state.serverMode) { e.preventDefault(); triggerDownloadProfile(p); } };
+
+    $("btnApplyRam").textContent = `Apply ${p.badge_display} to Camera RAM`;
+
+    $("cardModeRam").className = "seg-btn" + (state.method === "ram" ? " active-ram" : "");
+    $("cardModeAlwaysOn").className = "seg-btn" + (state.method === "alwayson" ? " active-perm" : "");
+    $("panelApplyRam").classList.toggle("hidden", state.method !== "ram");
+    $("panelApplyAlwaysOn").classList.toggle("hidden", state.method !== "alwayson");
+  }
+
+  function setChipState(id, statusCls, stateText) {
+    const el = $(id);
+    el.className = "chk-chip" + (statusCls ? " " + statusCls : "");
+    el.querySelector(".chk-state").textContent = stateText;
+  }
+
+  function renderLiveDashboard() {
+    const sheet = $("liveStageSheet");
+    const live = state.live;
+    if (!live || !live.connected) {
+      sheet.innerHTML = GROUP_ORDER.map((g) => `
+        <div class="sheet-row">
+          <div>
+            <p class="row-title">${GROUP_LABELS[g]}</p>
+            <p class="row-sub">Stage group: ${g}</p>
+          </div>
+          <span class="pill-badge">AWAITING CAMERA</span>
+        </div>
+      `).join("");
+      $("liveMiniBadge").className = "pill-badge";
+      $("liveMiniBadge").textContent = "Not Connected";
+      $("ramLiveCountPill").className = "pill-badge";
+      $("ramLiveCountPill").textContent = "Awaiting Camera";
+      $("ramLiveSummary").textContent = "Connect camera in Service Mode to read/write live DRAM. Battery pull restores 100% stock.";
+      $("liveBadgePill").className = "pill-badge";
+      $("liveBadgePill").textContent = "Waiting";
+      $("liveTelemPill").className = "pill-badge";
+      $("liveTelemPill").textContent = "Not Connected";
+      $("liveTelemSub").textContent = "Plug S1II in 3-button Service Mode to read live DRAM & PB1 telemetry.";
+      return;
+    }
+
+    sheet.innerHTML = live.groups.map((g) => {
+      const cls = g.state === "OFF" ? "ok" : (g.state === "STOCK" ? "warn" : "err");
+      const txt = g.state === "OFF" ? `0% BYPASSED (${g.patched}/${g.total})` : (g.state === "STOCK" ? `STOCK ON (${g.stock}/${g.total})` : `MIXED (${g.patched}/${g.total})`);
+      return `
+        <div class="sheet-row">
+          <div>
+            <p class="row-title">${g.label}</p>
+            <p class="row-sub">${g.patched}/${g.total} sites bypassed in live DRAM</p>
+          </div>
+          <span class="pill-badge ${cls}">${txt}</span>
+        </div>
+      `;
+    }).join("");
+
+    const badge = live.verdisp_badge || "Ver.1.3";
+    const isActive = badge.includes("ACTIVE");
+    $("liveBadgePill").className = "pill-badge " + (isActive ? "ok" : "warn");
+    $("liveBadgePill").textContent = badge;
+    $("liveMiniBadge").className = "pill-badge " + (isActive ? "ok" : "warn");
+    $("liveMiniBadge").textContent = `${live.transport === "serial" ? "Console" : "USB"} · ${badge.replace(" (ACTIVE)", "")}`;
+    $("ramLiveCountPill").className = "pill-badge " + (live.patched_count > 0 ? "ok" : "warn");
+    $("ramLiveCountPill").textContent = `${live.patched_count}/${live.total_count} OFF`;
+    $("ramLiveSummary").textContent = live.verdict || "Connected";
+
+    if (live.telem) {
+      const t = live.telem;
+      const tOk = t.magic_status === 0x4B4F444C;
+      $("liveTelemPill").className = "pill-badge " + (tOk ? "ok" : (live.hook_state === "HOOKED" ? "warn" : ""));
+      $("liveTelemPill").textContent = `${live.hook_state} · ${t.status_tag}`;
+      $("liveTelemSub").textContent = `calls=${t.call_count} · slot=${t.slot_used} · patches=${t.patches_applied} · hook=${live.hook_u32}`;
+    } else {
+      $("liveTelemPill").textContent = live.hook_state;
+    }
+
+    if (isActive) {
+      setStatusPill(`${badge.replace(" (ACTIVE)", "")} Active`, "ok");
+    } else {
+      setStatusPill(live.transport === "serial" ? "Console 04DA:FFFE" : "Service 04DA:2370", "ready");
+    }
+  }
+
+  function showPage(page) {
+    state.page = page;
+    const isLanding = page === "connect";
+    $("viewConnect").classList.toggle("hidden", !isLanding);
+    $("viewMain").classList.toggle("hidden", isLanding);
+    if (!isLanding) {
+      renderProfileSelectors();
+      renderPreviewAndSummary();
+      renderLiveDashboard();
+    }
+  }
+
+  async function refreshDetect(silent = false) {
+    if (state.serverMode) {
+      try {
+        const res = await apiGet("/api/detect");
+        state.live = res;
+        if (res.connected) {
+          hideHint("connectHint");
+          log(`Detected ${res.mode_label}: ${res.verdict} | Version Disp.: ${res.verdisp_badge}`);
+        } else {
+          setStatusPill("Waiting for S1II", "");
+          if (!silent) showHint("connectHint", res.message, "warn");
+          if (!silent && state.page === "main") showHint("actionResult", res.message, "warn");
+        }
+        renderLiveDashboard();
+        return res;
+      } catch (e) {
+        if (!silent) showHint("connectHint", e.message, "err");
+        if (!silent && state.page === "main") showHint("actionResult", e.message, "err");
+        log("Detect error: " + e.message);
+        return null;
+      }
+    }
+    if (state.usbDev) {
+      const snap = await usbDetectSnapshot();
+      state.live = snap;
+      renderLiveDashboard();
+      return snap;
+    }
+    return null;
+  }
+
+  async function loadSourceFiles() {
+    if (!state.serverMode) {
+      $("sourceCodeBox").textContent = "Source viewer requires running via Start_WebUSB_App.bat / s1m2_web_app.py (127.0.0.1:8765).";
+      return;
+    }
+    try {
+      const res = await apiGet("/api/source");
+      state.sourceFiles = res.files;
+      $("sourceCodeBox").textContent = state.sourceFiles[state.activeSourceKey] || "";
+    } catch (e) {
+      $("sourceCodeBox").textContent = "Failed loading source files: " + e.message;
+    }
+  }
+
+  async function runOfflineSelfTest(outId) {
+    const outEl = $(outId);
+    outEl.classList.remove("hidden");
+    if (!state.serverMode) {
+      outEl.textContent = "Offline AArch64 simulator requires local s1m2_web_app.py server.";
+      return;
+    }
+    outEl.textContent = "Running s1m2_loader_tool.py verify-offline (card builds + A64 disasm + 10 simulator tests + P06/PB1..PB5 dump verification)...";
+    try {
+      const res = await apiPost("/api/verify-offline");
+      outEl.textContent = res.output;
+      log("Offline safety self-test PASSED.");
+    } catch (e) {
+      outEl.textContent = "ERROR: " + e.message;
+      log("Offline safety self-test FAILED: " + e.message);
+    }
+  }
+
+  // ---- Wire Events ----
+  $("tabGuided").onclick = () => switchTab("guided");
+  $("tabCards").onclick = () => switchTab("cards");
+  $("tabSafety").onclick = () => switchTab("safety");
+
+  $("btnOpenControls").onclick = () => {
+    showPage("main");
+    log("Opened unified controls (pre-selected: RAW 1.3 Raw Lite).");
+  };
+  $("btnBackConnect").onclick = () => showPage("connect");
+
+  $("cardModeRam").onclick = () => {
+    state.method = "ram";
+    hideHint("actionResult");
+    renderProfileSelectors();
+    renderPreviewAndSummary();
+  };
+  $("cardModeAlwaysOn").onclick = () => {
+    state.method = "alwayson";
+    hideHint("actionResult");
+    renderProfileSelectors();
+    renderPreviewAndSummary();
+  };
+
+  $("btnConnect").onclick = async () => {
+    if (state.serverMode) {
+      const res = await refreshDetect(false);
+      if (res && res.connected) showPage("main");
+      return;
+    }
+    try {
+      if (!navigator.usb) throw new Error("WebUSB requires Chrome/Edge.");
+      const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x04DA, productId: 0x2370 }] });
+      await dev.open();
+      if (dev.configuration === null) await dev.selectConfiguration(1);
+      await dev.claimInterface(0);
+      const eps = dev.configuration.interfaces[0].alternate.endpoints;
+      state.epOut = eps.find((e) => e.direction === "out" && e.type === "bulk").endpointNumber;
+      state.epIn = eps.find((e) => e.direction === "in" && e.type === "bulk").endpointNumber;
+      state.usbDev = dev;
+      const ent = await usbRead32(P06_BASE);
+      if (ent !== EXPECTED_ENTRY) throw new Error("Unexpected FW entry word: 0x" + ent.toString(16));
+      await refreshDetect(false);
+      showPage("main");
+    } catch (e) {
+      showHint("connectHint", e.message, "err");
+      log("WebUSB connect failed: " + e.message);
+    }
+  };
+
+  $("btnRefreshLive").onclick = () => refreshDetect(false);
+  $("btnRunSelfTestLanding").onclick = () => runOfflineSelfTest("landingSelfTestOut");
+  $("btnRunSelfTestTab").onclick = () => runOfflineSelfTest("tabSelfTestOut");
+
+  $("btnApplyRam").onclick = async () => {
+    const prof = getSelectedProfile();
+    hideHint("actionResult");
+    try {
+      if (state.serverMode) {
+        const res = await apiPost("/api/ram-apply", { profile: prof.key });
+        state.live = res;
+        renderLiveDashboard();
+        (res.logs || []).forEach((l) => log("  " + l));
+        showHint("actionResult", `APPLIED TO RAM: ${res.verdict} | Camera Menu -> Others 1 -> Firmware Version now shows: ${res.verdisp_badge}`, "ok");
+      } else {
+        if (!state.usbDev) throw new Error("Connect camera first.");
+        for (const p of state.patches) {
+          const va = BigInt(p.va);
+          const want = prof.groups.includes(p.group) ? parseInt(p.patch_u32, 16) >>> 0 : parseInt(p.orig_u32, 16) >>> 0;
+          await usbWrite32Verified(va, want);
+        }
+        const b4 = prof.badge_4chars;
+        const w0 = b4.charCodeAt(0) | (b4.charCodeAt(1) << 16);
+        const w1 = b4.charCodeAt(2) | (b4.charCodeAt(3) << 16);
+        await usbWrite32Verified(VERDISP_SLOT_VA, w0);
+        await usbWrite32Verified(VERDISP_SLOT_VA + 4n, w1);
+        await usbWrite32Verified(VERDISP_LDR_VA, VERDISP_LDR_PATCH);
+        await refreshDetect(true);
+        showHint("actionResult", `APPLIED VIA WEBUSB: ${prof.badge_display} active in RAM!`, "ok");
+      }
+    } catch (e) {
+      showHint("actionResult", "ERROR: " + e.message, "err");
+      log("RAM apply error: " + e.message);
+    }
+  };
+
+  $("btnRestoreRam").onclick = async () => {
+    hideHint("actionResult");
+    try {
+      if (state.serverMode) {
+        const res = await apiPost("/api/ram-apply", { profile: "stock" });
+        state.live = res;
+        renderLiveDashboard();
+        showHint("actionResult", `RESTORED 100% STOCK RAM | Version Disp.: ${res.verdisp_badge}`, "ok");
+      } else {
+        if (!state.usbDev) throw new Error("Connect camera first.");
+        await usbWrite32Verified(VERDISP_LDR_VA, VERDISP_LDR_STOCK);
+        await usbWrite32Verified(VERDISP_SLOT_VA, 0);
+        await usbWrite32Verified(VERDISP_SLOT_VA + 4n, 0);
+        for (const p of state.patches) await usbWrite32Verified(BigInt(p.va), parseInt(p.orig_u32, 16) >>> 0);
+        await refreshDetect(true);
+        showHint("actionResult", "RESTORED 100% STOCK VIA WEBUSB.", "ok");
+      }
+    } catch (e) {
+      showHint("actionResult", "ERROR: " + e.message, "err");
+    }
+  };
+
+  // Always-On PB1 Controls & Safety Gates
+  function updateInstallBtnGate() {
+    $("btnInstallAlwaysOn").disabled = !($("ackInstallPb1").checked && $("inputConfirmInstall").value.trim() === "YES_INSTALL_PB1_LOADER");
+  }
+  function updateUninstallBtnGate() {
+    $("btnUninstallAlwaysOn").disabled = !($("ackUninstallPb1").checked && $("inputConfirmUninstall").value.trim() === "YES_UNINSTALL");
+  }
+  $("ackInstallPb1").onchange = updateInstallBtnGate;
+  $("inputConfirmInstall").oninput = updateInstallBtnGate;
+  $("ackUninstallPb1").onchange = updateUninstallBtnGate;
+  $("inputConfirmUninstall").oninput = updateUninstallBtnGate;
+
+  $("btnAutoPrecheck").onclick = async () => {
+    const btn = $("btnAutoPrecheck");
+    btn.disabled = true;
+    setChipState("chkConsole", "", "CHECKING");
+    setChipState("chkRamDryRun", "", "WAIT");
+    setChipState("chkFlashStock", "", "WAIT");
+    try {
+      if (!state.serverMode) {
+        throw new Error("Always-On PB1 install requires running via s1m2_web_app.py (127.0.0.1:8765).");
+      }
+      const snap = await apiGet("/api/detect");
+      state.live = snap;
+      renderLiveDashboard();
+      if (!snap || !snap.connected) {
+        setChipState("chkConsole", "err", "NO CAM");
+        showHint("actionResult", snap?.message || "Plug in S1II in 3-button Service Mode first.", "warn");
+        return;
+      }
+
+      if (snap.transport !== "serial") {
+        setChipState("chkConsole", "warn", "UNLOCKING");
+        showHint("actionResult", "Enabling temporary HJ Shell Console (word 9340 = 1, 0 EEPROM writes)...", "warn");
+        const en = await apiPost("/api/enable-console");
+        setChipState("chkConsole", "warn", "REPLUG USB");
+        showHint("actionResult", en.message + " Then click 'Run 1-Click Safe Pre-Check' again.", "warn");
+        log(en.message);
+        return;
+      }
+      setChipState("chkConsole", "ok", "OK");
+
+      const alreadyVerified = snap.hook_state === "HOOKED" && snap.telem && snap.telem.magic_status === 0x4B4F444C;
+      if (alreadyVerified) {
+        setChipState("chkRamDryRun", "ok", "LDOK");
+      } else {
+        setChipState("chkRamDryRun", "warn", "PROBING 6S");
+        showHint("actionResult", "Step 2/3: Probing PB1 hooks in volatile RAM for 6s... Keep in Live View or tap MENU/DISP once.", "warn");
+        const probe = await apiPost("/api/probe-hooks", { wait_s: 6 });
+        const summary = (probe.candidates || []).map((c) => `${c.id}=${c.calls}`).join(", ");
+        log(`Live Hook Multi-Probe -> ${summary}`);
+        if (!probe.recommended) {
+          setChipState("chkRamDryRun", "warn", "NO CALLS");
+          showHint("actionResult", `Probe saw 0 hook calls (${summary}). Tap MENU or DISP once on camera and click Pre-Check again.`, "warn");
+          return;
+        }
+
+        setChipState("chkRamDryRun", "warn", "DRY-RUN");
+        showHint("actionResult", `Hook confirmed (${probe.recommended.id}=${probe.recommended.calls}). Testing SD card load in RAM...`, "warn");
+        const dry = await apiPost("/api/test-ram", { wait_s: 15 });
+        state.live = dry;
+        renderLiveDashboard();
+        const t = dry.telem || {};
+        if (t.magic_status !== 0x4B4F444C) {
+          setChipState("chkRamDryRun", "warn", t.status_tag || "NO CARD");
+          showHint("actionResult", `RAM Dry-Run did not see LDOK (${t.status_tag || "unknown"}). Put S1M2_NR0.BIN on SD root and retry.`, "warn");
+          return;
+        }
+        setChipState("chkRamDryRun", "ok", "OK · LDOK");
+      }
+
+      setChipState("chkFlashStock", "warn", "CHECKING");
+      const fc = await apiPost("/api/flash-readcheck");
+      const hookOk = fc.hook_state === "STOCK" || fc.hook_state === "PB1_LOADER";
+      const caveOk = fc.cave_state === "ALL_ZERO_STOCK" || fc.cave_state === "MATCHES_PB1_LOADER";
+      if (!hookOk || !caveOk) {
+        setChipState("chkFlashStock", "err", "NON-STOCK");
+        showHint("actionResult", `Unexpected PB1 flash contents: hook=${fc.hook_state}, cave=${fc.cave_state}`, "err");
+        return;
+      }
+      setChipState("chkFlashStock", "ok", fc.hook_state);
+      showHint("actionResult", `All 3 Safe Pre-Checks PASSED! (Hook verified, ${state.live?.verdisp_badge || "RAW 1.3"} loaded in RAM, PB1 flash=${fc.hook_state}/${fc.cave_state}). Ready for Step 2 Install below.`, "ok");
+      log(`Safe Pre-Check PASSED: hook=${fc.hook_state}, cave=${fc.cave_state}`);
+    } catch (e) {
+      showHint("actionResult", "ERROR: " + e.message, "err");
+      log("Pre-Check error: " + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  $("btnEnableConsole").onclick = async () => {
+    try {
+      const res = await apiPost("/api/enable-console");
+      showHint("actionResult", res.message, "ok");
+      log(res.message);
+    } catch (e) { showHint("actionResult", e.message, "err"); }
+  };
+
+  $("btnProbeHooks").onclick = async () => {
+    showHint("actionResult", "Probing C1 (0x12120cbe4), C2 (0x12120ccb4), C3 (0x12121d6c4) in volatile RAM for 6s... Keep in Live View or tap MENU/DISP once.", "warn");
+    try {
+      const res = await apiPost("/api/probe-hooks", { wait_s: 6 });
+      const summary = (res.candidates || []).map((c) => `${c.id} ${c.name}=${c.calls}`).join(" | ");
+      const rec = res.recommended ? `Recommended: ${res.recommended.id} (${res.recommended.hook_va})` : "No calls seen (tap MENU/DISP and retry)";
+      showHint("actionResult", `Live Multi-Probe Complete (${res.waited_s}s, restored 100% stock): ${summary} · ${rec}`, res.recommended ? "ok" : "warn");
+      log(`Live Hook Multi-Probe -> ${summary} · ${rec}`);
+    } catch (e) { showHint("actionResult", e.message, "err"); }
+  };
+
+  $("btnTestRamLoader").onclick = async () => {
+    showHint("actionResult", "Staging PB1_CARD_LOADER into DRAM @ 0x12121a200... Leave in Live View or tap MENU/DISP once!", "warn");
+    try {
+      const res = await apiPost("/api/test-ram", { wait_s: 15 });
+      state.live = res;
+      renderLiveDashboard();
+      const t = res.telem || {};
+      const ok = t.magic_status === 0x4B4F444C;
+      showHint("actionResult", `RAM Dry-Run Complete: ${t.status_tag} | calls=${t.call_count} | slot=${t.slot_used} | fast=${t.done_fast} | Version Disp.: ${res.verdisp_badge}`, ok ? "ok" : "warn");
+      log(`RAM Dry-Run -> status=${t.status_tag}, fast=${t.done_fast}, badge=${res.verdisp_badge}, flushed=${res.cache_flushed}`);
+    } catch (e) { showHint("actionResult", e.message, "err"); }
+  };
+
+  $("btnFlashReadCheck").onclick = async () => {
+    try {
+      const res = await apiPost("/api/flash-readcheck");
+      showHint("actionResult", `READ-ONLY PB1 CHECK PASS: hook=${res.hook_u32} (${res.hook_state}), cave=${res.cave_state} (sha256=${res.cave_sha256.slice(0,16)}...)`, "ok");
+      log(`PB1 Flash Check: hook=${res.hook_state}, cave=${res.cave_state}`);
+    } catch (e) { showHint("actionResult", e.message, "err"); }
+  };
+
+  $("btnInstallAlwaysOn").onclick = async () => {
+    const confirm = $("inputConfirmInstall").value.trim();
+    try {
+      setStatusPill("Writing PB1...", "armed");
+      const res = await apiPost("/api/install-always-on", { confirm });
+      setStatusPill("PB1 Installed", "ok");
+      showHint("actionResult", `${res.message} hook=${res.hook_u32}`, "ok");
+      log(res.message);
+    } catch (e) {
+      setStatusPill("Install Error", "armed");
+      showHint("actionResult", e.message, "err");
+    }
+  };
+
+  $("btnUninstallAlwaysOn").onclick = async () => {
+    const confirm = $("inputConfirmUninstall").value.trim();
+    try {
+      const res = await apiPost("/api/uninstall-always-on", { confirm });
+      setStatusPill("PB1 Stock Restored", "ready");
+      showHint("actionResult", res.message, "ok");
+      log(res.message);
+    } catch (e) { showHint("actionResult", e.message, "err"); }
+  };
+
+  // Source tabs
+  $("sourceTabs").querySelectorAll("button").forEach((btn) => {
+    btn.onclick = () => {
+      $("sourceTabs").querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.activeSourceKey = btn.dataset.src;
+      if (state.sourceFiles) $("sourceCodeBox").textContent = state.sourceFiles[state.activeSourceKey] || "";
+    };
+  });
+
+  // Boot Init
+  async function init() {
+    try {
+      const info = await apiGet("/api/info");
+      if (info && info.ok) {
+        state.serverMode = true;
+        state.profiles = info.profiles;
+        state.patches = info.patches;
+        log(`Connected to local Python bridge (127.0.0.1:8765) · ${info.patches.length} verified ISP sites · ${info.profiles.length} card profiles.`);
+      }
+    } catch (_) {
+      state.serverMode = false;
+      log("Local Python bridge not detected; running in standalone WebUSB mode.");
+    }
+    renderProfileSelectors();
+    renderCardsTab();
+    renderPreviewAndSummary();
+    await refreshDetect(true);
+  }
+  init();
+})();
+</script>
+</body>
+</html>
