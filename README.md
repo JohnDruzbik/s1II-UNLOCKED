@@ -8,6 +8,17 @@ Disable Panasonic Lumix S1II internal noise reduction and sharpening cleanly —
 
 ---
 
+## Why "RAW Lite"? — Organic, Filmic Cinema Texture Inside the S1II
+
+**RAW Lite (`RAW 1.3`)** turns off all **21 internal noise-reduction, chroma-smoothing, skin-smoothing, and edge-sharpening stages** inside the Lumix S1II's ISP so internal V-Log footage stops looking like an over-sharpened, smeared mirrorless video image. Instead, it preserves **organic, natural, filmic, film-like texture and fine grain** — letting you shoot the **S1II as a true cinema camera internally** with IBIS, autofocus, and compact cards, without rigging an external ProRes RAW recorder.
+
+### Recommended Shooting Modes
+- **Internal 4K Downsampled (`400 Mbps ALL-I 10-bit 4:2:2`) — Top Cinema Pick:** Combines full-sensor oversampling with `~2.0 bits/pixel` per frame and `4:2:2` color (`~180 GB/hr`). Preserves natural, frame-to-frame sensor grain cleanly even in high-ISO shadows and fast handheld motion with virtually zero Long-GOP codec starvation.
+- **5.1K Open Gate — Best for 3:2 Cinema Framing & Reframing:** Captures rich, organic micro-texture across the full `3:2` sensor height (`~90 GB/hr` at `200 Mbps` HEVC). Shines at base ISO and controlled lighting when you want maximum Open Gate reframing or anamorphic height without losing natural filmic texture.
+- **Cinema Pairing Note:** Pairing **RAW Lite (`RAW 1.3`)** with a physical **clip-in OLPF** gives genuine optical anti-aliasing ahead of the sensor *plus* zero internal ISP sharpening/NR — delivering remarkably organic highlight roll-off, natural skin rendering, and cinema-grade grain inside internal S1II codecs.
+
+---
+
 ## Two Ways to Use It
 
 ### Option 1 — Temporary RAM Mode (Zero Flash Writes — Try This First!)
